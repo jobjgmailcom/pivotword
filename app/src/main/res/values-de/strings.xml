@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Zeigt in den von dir ausgewählten Apps eine schwebende Blase. Ein Tipp darauf liest den sichtbaren Text und zeigt ihn Wort für Wort an. Der Text wird weder gespeichert noch übertragen.</string>
+    <string name="intro">1. Unten die Apps auswählen, in denen du lesen willst.\n2. Bedienungshilfe „Reader-App“ einschalten.\n3. Einen Text öffnen und auf die schwebende Blase tippen.</string>
+    <string name="choose_apps">Blase anzeigen in:</string>
+    <string name="open_settings">Bedienungshilfen öffnen</string>
+    <string name="no_text">Hier ist kein lesbarer Text zu sehen</string>
+    <string name="end">Ende</string>
+    <string name="start_reading">Speedreading starten</string>
+    <string name="sentence_back">Satz zurück</string>
+    <string name="play_pause">Pause oder weiter</string>
+    <string name="slower">Langsamer</string>
+    <string name="faster">Schneller</string>
+    <string name="close">Schließen</string>
+</resources>

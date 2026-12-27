@@ -193,7 +193,7 @@ class ReaderService : AccessibilityService() {
         emptyScrolls = 0
         val area = textArea()
         if (area == null || !appendUnread(area)) {
-            Toast.makeText(this, "Hier ist kein lesbarer Text zu sehen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_text, Toast.LENGTH_SHORT).show()
             return
         }
         readingPackage = area.packageName?.toString()
@@ -239,7 +239,7 @@ class ReaderService : AccessibilityService() {
             if (left <= PREFETCH_WORDS && (left <= PREFETCH_WORDS / 3 || word != null && endsSentence(word))) loadMore()
             if (word != null) return
             if (atEnd && index >= words.size) {
-                wordView.word = "Ende"
+                wordView.word = getString(R.string.end)
                 pause()
             } else {
                 handler.postDelayed(this, 100)
@@ -324,7 +324,7 @@ class ReaderService : AccessibilityService() {
         val view = ImageView(this).apply {
             setImageResource(R.drawable.ic_app)
             alpha = 0.85f
-            contentDescription = "Speedreading starten"
+            contentDescription = getString(R.string.start_reading)
         }
         dragOrTap(view, view, params, ::startReading) {
             prefs.edit()
@@ -356,18 +356,18 @@ class ReaderService : AccessibilityService() {
             addView(wordView, LinearLayout.LayoutParams(-1, dp(130)))
         }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        fun button(label: String, description: String, action: () -> Unit) = TextView(this).apply {
+        fun button(label: String, description: Int, action: () -> Unit) = TextView(this).apply {
             text = label
             textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            contentDescription = description
+            contentDescription = getString(description)
             setOnClickListener { action() }
             row.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f))
         }
-        button("⏮\uFE0E", "Satz zurück", ::back)
-        playButton = button("❚❚", "Pause oder weiter") { if (playing) pause() else play() }
-        button("−", "Langsamer") { changeSpeed(-25) }
+        button("⏮\uFE0E", R.string.sentence_back, ::back)
+        playButton = button("❚❚", R.string.play_pause) { if (playing) pause() else play() }
+        button("−", R.string.slower) { changeSpeed(-25) }
         speedLabel = TextView(this).apply {
             text = "$wpm"
             textSize = 18f
@@ -375,8 +375,8 @@ class ReaderService : AccessibilityService() {
             setTextColor(Color.LTGRAY)
             row.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f))
         }
-        button("+", "Schneller") { changeSpeed(25) }
-        button("✕", "Schließen", ::closePanel)
+        button("+", R.string.faster) { changeSpeed(25) }
+        button("✕", R.string.close, ::closePanel)
         view.addView(row, LinearLayout.LayoutParams(-1, -2))
         dragOrTap(wordView, view, params, { if (playing) pause() else play() }) {}
         windowManager.addView(view, params)

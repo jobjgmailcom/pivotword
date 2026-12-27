@@ -30,6 +30,7 @@ This method is called RSVP, short for rapid serial visual presentation.
 - **Natural rhythm.** Commas, full stops and paragraphs get a longer pause.
 - **Your speed.** Choose from 100 to 1000 words per minute while you read.
 - **Easy to catch up.** Jump back a sentence, or tap the word to pause.
+- **English and German.** The app follows the language of your device.
 - **Out of the way.** Move the bubble and the reading window wherever you like.
 - **Private.** Your text stays on your device. No internet permission, no ads, no tracking, no account.
   [Check it yourself](#privacy).
@@ -38,11 +39,11 @@ This method is called RSVP, short for rapid serial visual presentation.
 
 1. Download the APK from [Releases](https://github.com/lbruegg/reader-app/releases/latest) and open it on your device.
 2. Open Reader-App and select the apps you want to read in.
-3. Tap "Bedienungshilfen öffnen" (open accessibility settings) and turn on "Reader-App". If Android reports a
+3. Tap "Open accessibility settings" and turn on "Reader-App". If Android reports a
    restricted setting, open the app info of Reader-App, tap the three-dot menu and allow restricted settings.
 4. Open something to read and tap the bubble.
 
-Reading starts at the topmost visible paragraph. When it says "Ende" (end), go to the next chapter or page and press play.
+Reading starts at the topmost visible paragraph. When it says "End", go to the next chapter or page and press play.
 
 ## Privacy
 
@@ -67,7 +68,6 @@ You don't have to take my word for it:
 ## Limitations
 
 - Tested on one Android 17 tablet so far. Phones should work, but haven't been tried.
-- The app's interface is in German.
 - Text has to be available to accessibility services. Apps that draw pages as images won't work.
   The same goes for apps that offer their text only as a description, such as many Flutter apps.
 - On web pages, menus and captions that are on screen are read as well. If a fixed bar changes its text while
