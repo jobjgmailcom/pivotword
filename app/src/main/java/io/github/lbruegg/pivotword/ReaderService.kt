@@ -1,4 +1,4 @@
-package local.readerapp
+package io.github.lbruegg.pivotword
 
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver

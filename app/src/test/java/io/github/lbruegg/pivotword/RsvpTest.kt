@@ -1,4 +1,4 @@
-package local.readerapp
+package io.github.lbruegg.pivotword
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

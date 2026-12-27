@@ -1,4 +1,4 @@
-package local.readerapp
+package io.github.lbruegg.pivotword
 
 data class Word(val text: String, val endsParagraph: Boolean = false)
 

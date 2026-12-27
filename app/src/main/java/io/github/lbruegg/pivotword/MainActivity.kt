@@ -1,4 +1,4 @@
-package local.readerapp
+package io.github.lbruegg.pivotword
 
 import android.app.Activity
 import android.content.Intent

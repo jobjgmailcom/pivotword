@@ -11,14 +11,14 @@ val signing = File(signingDir, "signing.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
-    namespace = "local.readerapp"
+    namespace = "io.github.lbruegg.pivotword"
     compileSdk = 35
     defaultConfig {
-        applicationId = "io.github.lbruegg.readerapp"
+        applicationId = "io.github.lbruegg.pivotword"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     signingConfigs {
         if (signing != null) create("release") {

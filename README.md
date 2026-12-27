@@ -1,11 +1,11 @@
-![Reader-App: speed reading for the text that is already on your Android screen](docs/images/banner.png)
+![Pivotword: speed reading for the text that is already on your Android screen](docs/images/banner.png)
 
-# Reader-App
+# Pivotword
 
 **Read articles, stories and reports one word at a time, right in the app where you found them.**
 No copying, no sharing, no importing. Tap the floating bubble and start reading.
 
-**[Download the APK](https://github.com/lbruegg/reader-app/releases/latest)** · Android 12 or newer · free and open source (GPLv3) · no internet permission
+**[Download the APK](https://github.com/lbruegg/pivotword/releases/latest)** · Android 12 or newer · free and open source (GPLv3) · no internet permission
 
 <p align="center">
   <img src="docs/images/demo.gif" width="560" alt="Tapping the bubble opens a window that shows the page word by word">
@@ -14,7 +14,7 @@ No copying, no sharing, no importing. Tap the floating bubble and start reading.
 ## Why it helps
 
 When you read a page, your eyes keep jumping from word to word and line to line.
-Reader-App takes the jumps away: every word appears in the same place, with one red letter that never moves.
+Pivotword takes the jumps away: every word appears in the same place, with one red letter that never moves.
 This method is called RSVP, short for rapid serial visual presentation.
 
 <p align="center">
@@ -37,10 +37,10 @@ This method is called RSVP, short for rapid serial visual presentation.
 
 ## Install
 
-1. Download the APK from [Releases](https://github.com/lbruegg/reader-app/releases/latest) and open it on your device.
-2. Open Reader-App and select the apps you want to read in.
-3. Tap "Open accessibility settings" and turn on "Reader-App". If Android reports a
-   restricted setting, open the app info of Reader-App, tap the three-dot menu and allow restricted settings.
+1. Download the APK from [Releases](https://github.com/lbruegg/pivotword/releases/latest) and open it on your device.
+2. Open Pivotword and select the apps you want to read in.
+3. Tap "Open accessibility settings" and turn on "Pivotword". If Android reports a
+   restricted setting, open the app info of Pivotword, tap the three-dot menu and allow restricted settings.
 4. Open something to read and tap the bubble.
 
 Reading starts at the topmost visible paragraph. When it says "End", go to the next chapter or page and press play.
@@ -59,10 +59,10 @@ That is a powerful permission, so here is what this one does with it:
 
 You don't have to take my word for it:
 
-- **On your device:** open the app info of Reader-App and look at its permissions. Internet access isn't listed.
-- **In the APK:** `aapt2 dump permissions reader-app-1.0.apk` lists no permissions at all.
+- **On your device:** open the app info of Pivotword and look at its permissions. Internet access isn't listed.
+- **In the APK:** `aapt2 dump permissions pivotword-1.1.apk` lists no permissions at all.
 - **In the code:** see the [manifest](app/src/main/AndroidManifest.xml) and the
-  [service that reads the text](app/src/main/java/local/readerapp/ReaderService.kt).
+  [service that reads the text](app/src/main/java/io/github/lbruegg/pivotword/ReaderService.kt).
 - **Your download:** the release page shows the SHA-256 checksum of the APK.
 
 ## Limitations
@@ -90,6 +90,6 @@ The debug build installs next to the released app as a separate app.
 
 Copyright (C) 2026 lbruegg
 
-Reader-App is free software under the [GNU General Public License, version 3](LICENSE).
+Pivotword is free software under the [GNU General Public License, version 3](LICENSE).
 You may use, change and share it. If you distribute it or a modified version, you have to pass on the source code
 under the same license.

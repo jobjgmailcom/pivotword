@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Reader-App</string>
+    <string name="app_name" translatable="false">Pivotword</string>
     <string name="service_description">Shows a floating bubble in the apps you select. Tap it to read the text on screen one word at a time. The text is never stored or sent anywhere.</string>
-    <string name="intro">1. Select the apps you want to read in below.\n2. Turn on “Reader-App” in the accessibility settings.\n3. Open something to read and tap the floating bubble.</string>
+    <string name="intro">1. Select the apps you want to read in below.\n2. Turn on “Pivotword” in the accessibility settings.\n3. Open something to read and tap the floating bubble.</string>
     <string name="choose_apps">Show the bubble in:</string>
     <string name="open_settings">Open accessibility settings</string>
     <string name="no_text">There is no readable text on screen</string>
