@@ -1,0 +1,42 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Der Signaturschlüssel liegt bewusst außerhalb des Projekts. Ohne ihn entsteht eine unsignierte Release-APK.
+val signingDir = File(System.getProperty("user.home"), ".android/reader-app")
+val signing = File(signingDir, "signing.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+
+android {
+    namespace = "local.readerapp"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "io.github.lbruegg.readerapp"
+        minSdk = 31
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = File(signingDir, "release.jks")
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("storePassword")
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix = ".debug" }
+        release { signingConfig = signingConfigs.findByName("release") }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies { testImplementation("junit:junit:4.13.2") }
