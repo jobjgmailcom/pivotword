@@ -67,7 +67,7 @@ You don't have to take my word for it:
 
 ## Limitations
 
-- Tested on one Android 17 tablet so far. Phones should work, but haven't been tried.
+- Tested on one Android 17 tablet and an emulated Android 16 phone so far, not yet on a real phone.
 - Text has to be available to accessibility services. Apps that draw pages as images won't work.
   The same goes for apps that offer their text only as a description, such as many Flutter apps.
 - On web pages, menus and captions that are on screen are read as well. If a fixed bar changes its text while
