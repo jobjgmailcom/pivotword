@@ -5,7 +5,7 @@
 **Read articles, stories and reports one word at a time, right in the app where you found them.**
 No copying, no sharing, no importing. Tap the floating bubble and start reading.
 
-**[Download the APK](https://github.com/lbruegg/pivotword/releases/latest)** · Android 12 or newer · free and open source (GPLv3) · no internet permission
+**[Download the APK](https://github.com/lbruegg/pivotword/releases/latest)** · Android 11 or newer · free and open source (GPLv3) · no internet permission
 
 <p align="center">
   <img src="docs/images/demo.gif" width="560" alt="Tapping the bubble opens a window that shows the page word by word">
@@ -60,14 +60,14 @@ That is a powerful permission, so here is what this one does with it:
 You don't have to take my word for it:
 
 - **On your device:** open the app info of Pivotword and look at its permissions. Internet access isn't listed.
-- **In the APK:** `aapt2 dump permissions pivotword-1.1.apk` lists no permissions at all.
+- **In the APK:** `aapt2 dump permissions pivotword-1.2.apk` lists no permissions at all.
 - **In the code:** see the [manifest](app/src/main/AndroidManifest.xml) and the
   [service that reads the text](app/src/main/java/io/github/lbruegg/pivotword/ReaderService.kt).
 - **Your download:** the release page shows the SHA-256 checksum of the APK.
 
 ## Limitations
 
-- Tested on one Android 17 tablet and an emulated Android 16 phone so far, not yet on a real phone.
+- Tested on one Android 17 tablet and emulated phones with Android 11 and 16 so far, not yet on a real phone.
 - Text has to be available to accessibility services. Apps that draw pages as images won't work.
   The same goes for apps that offer their text only as a description, such as many Flutter apps.
 - On web pages, menus and captions that are on screen are read as well. If a fixed bar changes its text while
