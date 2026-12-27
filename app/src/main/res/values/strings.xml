@@ -2,12 +2,13 @@
 <resources>
     <string name="app_name" translatable="false">Pivotword</string>
     <string name="service_description">Shows a floating bubble in the apps you select. Tap it to read the text on screen one word at a time. The text is never stored or sent anywhere.</string>
-    <string name="intro">1. Select the apps you want to read in below.\n2. Turn on “Pivotword” in the accessibility settings.\n3. Open something to read and tap the floating bubble.</string>
+    <string name="intro">1. Select the apps you want to read in below.\n2. Turn on “Pivotword” in the accessibility settings.\n3. Open something to read and tap the floating bubble. To start at a certain spot, hold the bubble, then tap the text.</string>
     <string name="choose_apps">Show the bubble in:</string>
     <string name="open_settings">Open accessibility settings</string>
     <string name="no_text">There is no readable text on screen</string>
     <string name="end">End</string>
     <string name="start_reading">Start speed reading</string>
+    <string name="pick_start">Tap the text where you want to start</string>
     <string name="sentence_back">Back one sentence</string>
     <string name="play_pause">Pause or resume</string>
     <string name="slower">Slower</string>

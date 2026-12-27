@@ -86,6 +86,97 @@ class RsvpTest {
         assertEquals(0, previousSentence(words, 0))
     }
 
+    private fun startAt(fragments: List<Fragment>, x: Int, y: Int): String {
+        val hit = fragmentAt(fragments, x, y)
+        return toWords(fragments).drop(sentenceAt(fragments, hit, estimatedOffset(fragments[hit], x, y)))
+            .joinToString(" ") { it.text }
+    }
+
+    @Test fun startsAtTappedParagraph() {
+        val page = page("One a.", "Two b.", "Three c.")
+        assertEquals("One a. Two b. Three c.", startAt(page, 10, 0))
+        assertEquals("Two b. Three c.", startAt(page, 10, 125))
+        assertEquals("Three c.", startAt(page, 10, 170)) // Lücke: der nächste Absatz
+        assertEquals("Three c.", startAt(page, 10, 900)) // unter dem Text: der letzte
+    }
+
+    @Test fun tapBesideTextIgnoresMenuListedFirst() {
+        val page = listOf(Fragment("Menu", 0, 1800, 500, 1900), Fragment("Side.", 600, 0, 700, 1700)) + page("A.", "B.")
+        assertEquals("B.", startAt(page, 10, 70))
+        assertEquals("A. B.", startAt(page, 520, 20))
+    }
+
+    @Test fun startsAtTappedSentenceInLongParagraph() {
+        val page = listOf(Fragment(" One two three. Four five six. Seven eight nine.", 0, 0, 100, 300))
+        assertEquals("One two three. Four five six. Seven eight nine.", startAt(page, 10, 0))
+        assertEquals("Four five six. Seven eight nine.", startAt(page, 10, 150))
+        assertEquals("Seven eight nine.", startAt(page, 10, 299))
+    }
+
+    @Test fun startsAtTappedSentenceInOneLine() {
+        val line = listOf(Fragment("No. Yes it is. Done.", 0, 0, 400, 50))
+        assertEquals("No. Yes it is. Done.", startAt(line, 5, 45))
+        assertEquals("Yes it is. Done.", startAt(line, 200, 5))
+        assertEquals("Done.", startAt(line, 390, 5))
+    }
+
+    @Test fun startsAtSentenceAroundLetter() {
+        val text = "One two. Three four."
+        fun from(offset: Int) = sentenceAt(listOf(Fragment(text, 0, 0, 100, 100)), 0, offset)
+        assertEquals(0, from(0))
+        assertEquals(0, from(text.indexOf("two.")))
+        assertEquals(2, from(text.indexOf("Three")))
+        assertEquals(2, from(text.lastIndex))
+    }
+
+    /** 10 Buchstaben je Zeile, jeder 10 breit und 20 hoch. */
+    private fun letter(i: Int, scrolled: Int) =
+        Box(i % 10 * 10f, i / 10 * 20f - scrolled, i % 10 * 10f + 10, i / 10 * 20f + 20 - scrolled)
+
+    @Test fun findsLetterInLongScrolledText() {
+        var asked = 0
+        // Wie Chrome: Buchstaben außerhalb liegen ohne Höhe am Rand.
+        val found = letterAt(100_000, 35f, 110f) { start, count ->
+            asked += count
+            List(count) { i -> letter(start + i, 40_000).let { it.copy(top = it.top.coerceIn(0f, 500f), bottom = it.bottom.coerceIn(0f, 500f)) } }
+        }
+        assertEquals(20_053, found)
+        assertTrue("$asked", asked < 1000)
+    }
+
+    @Test fun findsLetterWhenOnlyVisibleOnesAreKnown() {
+        // Wie TextView: nichts für Buchstaben außerhalb und für Zeilenumbrüche.
+        fun find(x: Float, y: Float) = letterAt(30_000, x, y) { start, count ->
+            List(count) { i -> letter(start + i, 40_000).takeIf { it.top in 0f..480f && (start + i) % 10 != 9 } }
+        }
+        assertEquals(20_053, find(35f, 110f))
+        assertEquals(20_000, find(-5f, -30f))
+        assertEquals(20_248, find(500f, 900f))
+    }
+
+    @Test fun leadingSpaceWithoutPositionDoesNotSlowTheSearch() {
+        var asked = 0
+        val found = letterAt(100_000, 35f, 110f) { start, count ->
+            asked += count
+            List(count) { i -> letter(start + i, 40_000).takeIf { start + i > 0 } }
+        }
+        assertEquals(20_053, found)
+        assertTrue("$asked", asked < 1000)
+    }
+
+    @Test fun reportsMissingLetterPositions() {
+        assertEquals(null, letterAt(5000, 10f, 10f) { _, _ -> null })
+        assertEquals(null, letterAt(5000, 10f, 10f) { _, count -> List(count) { null } })
+    }
+
+    @Test fun tappedLinkStartsAtItsSentence() = assertEquals(
+        "Go to this link now.",
+        startAt(listOf(
+            Fragment("End. Go to ", 0, 0, 200, 40), Fragment("this link", 200, 0, 300, 40),
+            Fragment(" now.", 300, 0, 400, 40),
+        ), 250, 20),
+    )
+
     private fun unread(previous: List<String>, visible: List<String>) =
         unreadFragments(page(*previous.toTypedArray()), page(*visible.toTypedArray())).map { it.text }
 

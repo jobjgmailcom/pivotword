@@ -15,10 +15,10 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "io.github.lbruegg.pivotword"
-        minSdk = 30
+        minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
     signingConfigs {
         if (signing != null) create("release") {

@@ -1,6 +1,7 @@
 package io.github.lbruegg.pivotword
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.TargetApi
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,10 +10,15 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -25,7 +31,6 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.abs
 
 private const val PREFETCH_WORDS = 25
@@ -44,6 +49,7 @@ class ReaderService : AccessibilityService() {
 
     private var bubble: View? = null
     private var panel: View? = null
+    private var hint: View? = null
     private var panelParams: LayoutParams? = null
     private lateinit var wordView: WordView
     private lateinit var playButton: TextView
@@ -151,7 +157,7 @@ class ReaderService : AccessibilityService() {
             AccessibilityAction.ACTION_SCROLL_DOWN !in actions && AccessibilityAction.ACTION_SCROLL_UP !in actions
     }
 
-    private fun visibleFragments(area: AccessibilityNodeInfo): List<Fragment> {
+    private fun visibleFragments(area: AccessibilityNodeInfo, nodes: MutableList<AccessibilityNodeInfo>): List<Fragment> {
         val found = mutableListOf<Fragment>()
         val areaBounds = Rect().also(area::getBoundsInScreen)
         val bounds = Rect()
@@ -163,18 +169,66 @@ class ReaderService : AccessibilityService() {
             val text = node.text?.toString()
             if (found.size > before || text.isNullOrBlank()) return
             node.getBoundsInScreen(bounds)
-            // Browser melden auch Text außerhalb des Bildschirms als sichtbar, aber ohne Höhe.
-            if (bounds.intersect(areaBounds) && bounds.height() > 1) {
+            // Browser melden auch Text außerhalb des Bildschirms als sichtbar, aber höchstens als schmalen Streifen.
+            if (bounds.intersect(areaBounds) && bounds.height() > dp(2)) {
                 found += Fragment(text, bounds.left, bounds.top, bounds.right, bounds.bottom)
+                nodes += node
             }
         }
         visit(area)
         return found
     }
 
+    /** Der Rahmen eines Elements ist am Bildschirmrand abgeschnitten, die Buchstaben verraten die Stelle trotzdem. */
+    private fun letterAt(node: AccessibilityNodeInfo, length: Int, at: Point): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        var asked = 0
+        var failed = false
+        // Chrome antwortet manchmal noch auf die vorige Anfrage. Das zeigt sich nur, wenn die eine andere Anzahl hatte.
+        fun ask(start: Int, count: Int): List<Box?>? {
+            if (failed || count == 0) return null
+            asked = if (count == asked && count > 1) count - 1 else count
+            repeat(5) {
+                val boxes = letterBoxes(node, start, asked)
+                if (boxes == null) { failed = true; return null }
+                if (boxes.size == asked) return boxes
+            }
+            failed = true
+            return null
+        }
+        // Solange Chrome die Positionen noch lädt, nennt es für jeden Buchstaben den ganzen Absatz,
+        // für einzelne Leerzeichen auch danach.
+        var whole: Box
+        var tries = 0
+        while (true) {
+            val first = ask(0, minOf(3, length)) ?: return null
+            whole = Rect().also(node::getBoundsInScreen).let { Box(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
+            if (first.any { it != whole }) break
+            if (length == 1 || ++tries > 10) return null
+            SystemClock.sleep(50)
+        }
+        // Über dem Absatz zählt dessen oberste sichtbare Zeile, nicht der Anfang außerhalb des Bildschirms.
+        return letterAt(length, at.x.toFloat(), at.y.toFloat().coerceAtLeast(whole.top + 1)) { start, count ->
+            ask(start, count)?.map { box -> box.takeIf { it != whole } }
+        }.takeUnless { failed }
+    }
+
+    @TargetApi(Build.VERSION_CODES.O)
+    private fun letterBoxes(node: AccessibilityNodeInfo, start: Int, count: Int): List<Box?>? {
+        val request = Bundle()
+        request.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, start)
+        request.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, count)
+        val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+        if (!node.refreshWithExtraData(key, request)) return null
+        @Suppress("DEPRECATION")
+        return node.extras.getParcelableArray(key)?.map { box ->
+            (box as? RectF)?.let { Box(it.left, it.top, it.right, it.bottom) }
+        }
+    }
+
     /** Übernimmt, was auf dem Bildschirm neu ist. Falsch, wenn es nichts Neues gab. */
-    private fun appendUnread(area: AccessibilityNodeInfo): Boolean {
-        val visible = visibleFragments(area)
+    private fun appendUnread(area: AccessibilityNodeInfo, nodes: MutableList<AccessibilityNodeInfo> = mutableListOf()): Boolean {
+        val visible = visibleFragments(area, nodes)
         if (visible.isEmpty()) return false
         val new = unreadFragments(lastVisible, visible)
         lastVisible = visible
@@ -184,7 +238,11 @@ class ReaderService : AccessibilityService() {
 
     // --- Ablauf ---
 
-    private fun startReading() {
+    /** Beginnt oben auf dem Bildschirm oder, falls angegeben, beim Satz an dieser Stelle. */
+    private fun startReading(at: Point? = null) {
+        // Ein entferntes Fenster bekommt noch die Tipps, die schon unterwegs waren.
+        if (panel != null) return
+        hideHint()
         lastVisible = emptyList()
         words.clear()
         index = 0
@@ -192,9 +250,16 @@ class ReaderService : AccessibilityService() {
         loading = false
         emptyScrolls = 0
         val area = textArea()
-        if (area == null || !appendUnread(area)) {
-            Toast.makeText(this, R.string.no_text, Toast.LENGTH_SHORT).show()
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        if (area == null || !appendUnread(area, nodes)) {
+            showHint(R.string.no_text)
             return
+        }
+        if (at != null) {
+            val hit = fragmentAt(lastVisible, at.x, at.y)
+            val fragment = lastVisible[hit]
+            val offset = letterAt(nodes[hit], fragment.text.length, at) ?: estimatedOffset(fragment, at.x, at.y)
+            index = sentenceAt(lastVisible, hit, offset)
         }
         readingPackage = area.packageName?.toString()
         bubble?.let(::remove)
@@ -309,14 +374,22 @@ class ReaderService : AccessibilityService() {
         cornerRadius = dp(radius).toFloat()
     }
 
+    @Suppress("DEPRECATION")
+    private fun screenBounds(): Rect {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return windowManager.currentWindowMetrics.bounds
+        val size = Point().also(windowManager.defaultDisplay::getRealSize)
+        return Rect(0, 0, size.x, size.y)
+    }
+
     private fun overlayParams(width: Int, height: Int) = LayoutParams(
         width, height, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
     private fun showBubble() {
+        hideHint()
         val size = dp(56)
-        val screen = windowManager.currentWindowMetrics.bounds
+        val screen = screenBounds()
         val params = overlayParams(size, size).apply {
             x = (prefs.getFloat("bubbleX", 1f) * (screen.width() - size)).toInt()
             y = (prefs.getFloat("bubbleY", 0.4f) * (screen.height() - size)).toInt()
@@ -326,7 +399,8 @@ class ReaderService : AccessibilityService() {
             alpha = 0.85f
             contentDescription = getString(R.string.start_reading)
         }
-        dragOrTap(view, view, params, ::startReading) {
+        view.setOnLongClickListener { showStartPicker(); true }
+        dragOrTap(view, view, params, { startReading() }) {
             prefs.edit()
                 .putFloat("bubbleX", (params.x.toFloat() / (screen.width() - size)).coerceIn(0f, 1f))
                 .putFloat("bubbleY", (params.y.toFloat() / (screen.height() - size)).coerceIn(0f, 1f))
@@ -337,8 +411,64 @@ class ReaderService : AccessibilityService() {
         startWatch()
     }
 
+    /** Liegt anstelle der Blase über der App, bis die Startstelle angetippt ist. */
+    private fun showStartPicker() {
+        if (panel != null) return
+        bubble?.let(::remove)
+        val view = View(this).apply {
+            setBackgroundColor(Color.argb(70, 0, 0, 0))
+            contentDescription = getString(R.string.pick_start)
+        }
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f; var downY = 0f
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = event.rawX; downY = event.rawY
+            }
+            if (event.actionMasked == MotionEvent.ACTION_UP && bubble === view) {
+                remove(view)
+                bubble = null
+                showBubble()
+                // Wischen bricht die Auswahl ab.
+                val tapped = abs(event.rawX - downX) <= slop && abs(event.rawY - downY) <= slop
+                if (tapped) startReading(Point(event.rawX.toInt(), event.rawY.toInt()))
+            }
+            true
+        }
+        windowManager.addView(view, overlayParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        bubble = view
+        showHint(R.string.pick_start)
+    }
+
+    /** Ein Toast bliebe ab Android 13 unsichtbar, weil die App keine Benachrichtigungen schicken darf. */
+    private fun showHint(text: Int) {
+        hideHint()
+        val view = TextView(this).apply {
+            setText(text)
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            background = background(Color.rgb(24, 27, 36), 20)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        windowManager.addView(view, overlayParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(64)
+            flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
+        })
+        hint = view
+        handler.postDelayed(hintTimeout, 3000)
+    }
+
+    private val hintTimeout = Runnable { hideHint() }
+
+    private fun hideHint() {
+        handler.removeCallbacks(hintTimeout)
+        hint?.let(::remove)
+        hint = null
+    }
+
     private fun placePanel(params: LayoutParams) {
-        val screen = windowManager.currentWindowMetrics.bounds
+        val screen = screenBounds()
         params.width = minOf(screen.width() - dp(24), dp(640))
         params.x = (screen.width() - params.width) / 2
         params.y = screen.height() / 4
@@ -397,6 +527,7 @@ class ReaderService : AccessibilityService() {
         panel?.let(::remove)
         bubble = null
         panel = null
+        hideHint()
         lastVisible = emptyList()
         words.clear()
     }
@@ -407,6 +538,11 @@ class ReaderService : AccessibilityService() {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false
         handle.setOnClickListener { onTap() }
+        var held = false
+        val longPress = Runnable {
+            held = true
+            handle.performLongClick()
+        }
         handle.setOnTouchListener { view, event ->
             val dx = event.rawX - downX
             val dy = event.rawY - downY
@@ -415,17 +551,28 @@ class ReaderService : AccessibilityService() {
                     downX = event.rawX; downY = event.rawY
                     startX = params.x; startY = params.y
                     dragging = false
+                    held = false
+                    if (handle.isLongClickable) handler.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(dx) > slop || abs(dy) > slop) dragging = true
+                    if (abs(dx) > slop || abs(dy) > slop) {
+                        dragging = true
+                        handler.removeCallbacks(longPress)
+                    }
                     if (dragging) {
-                        val screen = windowManager.currentWindowMetrics.bounds
+                        val screen = screenBounds()
                         params.x = (startX + dx.toInt()).coerceIn(0, (screen.width() - window.width).coerceAtLeast(0))
                         params.y = (startY + dy.toInt()).coerceIn(0, (screen.height() - window.height).coerceAtLeast(0))
                         windowManager.updateViewLayout(window, params)
                     }
                 }
-                MotionEvent.ACTION_UP -> if (dragging) onMoved() else view.performClick()
+                MotionEvent.ACTION_UP -> {
+                    handler.removeCallbacks(longPress)
+                    // Ist die App gerade beschäftigt, kommt das Loslassen vor dem fälligen longPress an.
+                    val long = handle.isLongClickable && event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
+                    if (dragging) onMoved() else if (!held) { if (long) longPress.run() else view.performClick() }
+                }
+                MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(longPress)
             }
             true
         }

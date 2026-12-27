@@ -5,7 +5,7 @@
 **Read articles, stories and reports one word at a time, right in the app where you found them.**
 No copying, no sharing, no importing. Tap the floating bubble and start reading.
 
-**[Download the APK](https://github.com/lbruegg/pivotword/releases/latest)** · Android 11 or newer · free and open source (GPLv3) · no internet permission
+**[Download the APK](https://github.com/lbruegg/pivotword/releases/latest)** · Android 6 or newer · free and open source (GPLv3) · no internet permission
 
 <p align="center">
   <img src="docs/images/demo.gif" width="560" alt="Tapping the bubble opens a window that shows the page word by word">
@@ -18,14 +18,17 @@ Pivotword takes the jumps away: every word appears in the same place, with one r
 This method is called RSVP, short for rapid serial visual presentation.
 
 <p align="center">
-  <img src="docs/images/screen-1.png" width="32%" alt="A page of text with the floating bubble at the right edge">
-  <img src="docs/images/screen-2.png" width="32%" alt="The reading window showing a single word with one red letter">
-  <img src="docs/images/screen-3.png" width="32%" alt="The list in which you select the apps to read in">
+  <img src="docs/images/screen-1.png" width="24%" alt="A page of text with the floating bubble at the right edge">
+  <img src="docs/images/screen-2.png" width="24%" alt="The reading window showing a single word with one red letter">
+  <img src="docs/images/screen-4.png" width="24%" alt="The dimmed page with the hint: Tap the text where you want to start">
+  <img src="docs/images/screen-3.png" width="24%" alt="The list in which you select the apps to read in">
 </p>
 
 ## Features
 
 - **Works where you read.** Use it in your browser, news app or e-book app, as long as the app shows real text.
+- **Start anywhere.** Hold the bubble, then tap the text, and reading begins with that sentence.
+  Handy for skipping to the comments or picking up a book in the middle of a page.
 - **Keeps going by itself.** It scrolls down and reads on until the end of the page or chapter.
 - **Natural rhythm.** Commas, full stops and paragraphs get a longer pause.
 - **Your speed.** Choose from 100 to 1000 words per minute while you read.
@@ -41,9 +44,11 @@ This method is called RSVP, short for rapid serial visual presentation.
 2. Open Pivotword and select the apps you want to read in.
 3. Tap "Open accessibility settings" and turn on "Pivotword". If Android reports a
    restricted setting, open the app info of Pivotword, tap the three-dot menu and allow restricted settings.
-4. Open something to read and tap the bubble.
+4. Open something to read and tap the bubble, or hold it to choose where to start.
 
-Reading starts at the topmost visible paragraph. When it says "End", go to the next chapter or page and press play.
+Reading starts at the topmost visible paragraph. To start somewhere else, hold the bubble,
+then tap the text at that spot, or swipe to cancel.
+When it says "End", go to the next chapter or page and press play.
 
 ## Privacy
 
@@ -52,7 +57,8 @@ That is a powerful permission, so here is what this one does with it:
 
 - It only reads in the apps you select. None are selected at first. While the bubble or reading window is open,
   it also checks which app is in front, so it can hide itself.
-- It reads text after you tap the bubble and keeps it in memory until you close the reading window.
+- It reads text only after you tap the bubble, or hold it and then tap the text.
+  It keeps the text in memory until you close the reading window.
 - The reading window doesn't show up in screenshots or recordings, and it closes when the screen turns off.
 - It has no internet permission and doesn't pass your text on to other apps.
 - Only your app selection, the speed and the bubble position are stored, never the text you read.
@@ -60,16 +66,19 @@ That is a powerful permission, so here is what this one does with it:
 You don't have to take my word for it:
 
 - **On your device:** open the app info of Pivotword and look at its permissions. Internet access isn't listed.
-- **In the APK:** `aapt2 dump permissions pivotword-1.2.apk` lists no permissions at all.
+- **In the APK:** `aapt2 dump permissions pivotword-1.3.apk` lists no permissions at all.
 - **In the code:** see the [manifest](app/src/main/AndroidManifest.xml) and the
   [service that reads the text](app/src/main/java/io/github/lbruegg/pivotword/ReaderService.kt).
 - **Your download:** the release page shows the SHA-256 checksum of the APK.
 
 ## Limitations
 
-- Tested on one Android 17 tablet and emulated phones with Android 11 and 16 so far, not yet on a real phone.
+- Tested on one Android 17 tablet and emulated phones with Android 6, 9, 11 and 16 so far, not yet on a real phone.
+- Very old browsers, such as the one that came with Android 6, don't offer the text of web pages in a readable form.
 - Text has to be available to accessibility services. Apps that draw pages as images won't work.
   The same goes for apps that offer their text only as a description, such as many Flutter apps.
+- On Android 7 and older, and in apps that don't tell where each letter is, a chosen starting point is estimated.
+  It can be off by several sentences, or by more if the paragraph is partly off screen.
 - On web pages, menus and captions that are on screen are read as well. If a fixed bar changes its text while
   scrolling, such as a progress display, some paragraphs may be repeated.
 - It scrolls down, but doesn't turn pages sideways. In a paged reader, turn the page yourself and press play.

@@ -82,6 +82,62 @@ fun previousSentence(words: List<Word>, index: Int): Int {
     return i.coerceAtLeast(0)
 }
 
+/** Index des Textstücks an einem Punkt auf dem Bildschirm, neben dem Text das nächste auf der Höhe oder darunter. */
+fun fragmentAt(fragments: List<Fragment>, x: Int, y: Int): Int =
+    fragments.indices.filter { fragments[it].bottom > y }.minByOrNull {
+        val down = maxOf(fragments[it].top - y, 0)
+        val aside = maxOf(fragments[it].left - x, x - fragments[it].right, 0)
+        down * 4 + aside // Rechts neben einer kurzen Zeile ist eher diese gemeint als die nächste.
+    } ?: fragments.indices.maxBy { fragments[it].bottom }
+
+/** Rahmen eines Buchstabens auf dem Bildschirm. */
+data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+private const val LETTERS_PER_REQUEST = 1000
+private const val LETTERS_PER_LINE = 300
+
+/**
+ * Stelle des Buchstabens, der dem Punkt am nächsten ist, oder null, wenn keine Positionen bekannt sind.
+ * [boxes] liefert die Rahmen ab einer Stelle. Das ist langsam, deshalb wird die Zeile durch Halbieren gesucht.
+ */
+fun letterAt(length: Int, x: Float, y: Float, boxes: (start: Int, count: Int) -> List<Box?>?): Int? {
+    fun from(start: Int, count: Int) = boxes(start, minOf(count, length - start)).orEmpty()
+    // Browser kennen alle Buchstaben, Textfelder nur die sichtbaren.
+    var low = if (from(0, 10).any { it != null }) 0 else (0 until length step LETTERS_PER_REQUEST).firstNotNullOfOrNull { start ->
+        from(start, LETTERS_PER_REQUEST).indexOfFirst { it != null }.takeIf { it >= 0 }?.plus(start)
+    } ?: return null
+    val first = low
+    var high = length
+    while (low < high) {
+        val middle = (low + high) / 2
+        // Zeilenumbrüche haben oft keinen Rahmen, dann zählt der nächste Buchstabe. Ohne den ist der Bildschirm zu Ende.
+        val box = from(middle, 10).firstOrNull { it != null }
+        if (box != null && box.bottom <= y) low = middle + 1 else high = middle
+    }
+    // Unter dem Text zählt dessen letzte Zeile.
+    val start = if (from(low, 10).any { it != null }) low else (low - LETTERS_PER_LINE).coerceAtLeast(first)
+    return from(start, LETTERS_PER_LINE).withIndex().filter { it.value != null }.minByOrNull { (_, box) ->
+        val aside = maxOf(box!!.left - x, x - box.right, 0f)
+        val away = maxOf(box.top - y, y - box.bottom, 0f)
+        away * 10_000 + aside // Erst die Zeile, dann die Stelle darin.
+    }?.let { start + it.index }
+}
+
+/** Geschätzte Stelle im Text, falls Android nur den Rahmen des Textstücks nennt und nicht den der Buchstaben. */
+fun estimatedOffset(fragment: Fragment, x: Int, y: Int): Int = with(fragment) {
+    // Buchstaben sind etwa halb so breit wie hoch. Ist mehr Platz da, steht der Text in einer Zeile.
+    val oneLine = right - left > text.length * (bottom - top) / 5
+    if (oneLine) text.length * (x - left) / (right - left) else text.length * (y - top) / (bottom - top)
+}
+
+/** Index des ersten Worts des Satzes, der an dieser Stelle des Textstücks steht. */
+fun sentenceAt(fragments: List<Fragment>, hit: Int, offset: Int): Int {
+    val text = fragments[hit].text
+    val end = offset.coerceIn(text.indexOfFirst { !it.isWhitespace() }, text.lastIndex) + 1
+    val words = toWords(fragments.take(hit) + fragments[hit].copy(text = text.take(end)))
+    return previousSentence(words, words.size)
+}
+
 /**
  * Was gegenüber dem vorigen Bildschirm neu ist. Text, der auf beiden ganz oben oder ganz unten steht,
  * ist fest (Kopfzeile, Cookie-Hinweis) oder schon gelesen; dazwischen überlappen sich Ende und Anfang.
