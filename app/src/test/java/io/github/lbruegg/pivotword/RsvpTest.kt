@@ -337,13 +337,40 @@ class RsvpTest {
         )
     }
 
-    @Test fun splitsLongPhraseWithoutPauses() {
-        val words = toWords(page("one two three four five six seven eight nine ten"))
-        assertEquals(7, phraseEnd(words, 0))
-        assertEquals(10, phraseEnd(words, 7))
-        assertEquals(MAX_PHRASE_WORDS, MAX_PHRASE_WORDS)
-        assertEquals("one two three four five six seven", sentenceText(words, 0, 7))
-        assertEquals("eight nine ten", sentenceText(words, 7, 10))
+    @Test fun keepsPhraseWithoutPausesWholeUpToDefaultLimit() {
+        val words = toWords(page("y puede predecirse su recurrencia en ciertas circunstancias."))
+        assertEquals(8, words.size)
+        assertEquals(8, phraseEnd(words, 0))
+        assertEquals("y puede predecirse su recurrencia en ciertas circunstancias.", sentenceText(words, 0, 8))
+    }
+
+    @Test fun splitsLongPhrasesBalancedAtConfiguredLimit() {
+        val ten = toWords(page("one two three four five six seven eight nine ten"))
+        assertEquals(10, phraseEnd(ten, 0)) // Standard: 20 Wörter, also bleibt die Phrase ganz
+        assertEquals(5, phraseEnd(ten, 0, 5)) // 10 -> 5 + 5
+        assertEquals(10, phraseEnd(ten, 5, 5))
+        assertEquals(5, phraseStart(ten, 7, 5))
+
+        val eight = toWords(page("one two three four five six seven eight"))
+        assertEquals(4, phraseEnd(eight, 0, 5)) // 8 -> 4 + 4, kein 7 + 1
+        assertEquals(8, phraseEnd(eight, 4, 5))
+        assertEquals(4, phraseStart(eight, 6, 5))
+
+        val eleven = toWords(page("a b c d e f g h i j k"))
+        assertEquals(4, phraseEnd(eleven, 0, 5)) // 11 -> 4 + 4 + 3
+        assertEquals(8, phraseEnd(eleven, 4, 5))
+        assertEquals(11, phraseEnd(eleven, 8, 5))
+        assertEquals(8, phraseStart(eleven, 10, 5))
+
+        val long = toWords(page((1..45).joinToString(" ") { "w$it" }))
+        assertEquals(15, phraseEnd(long, 0)) // 45 -> 15 + 15 + 15 bei Standard 20
+        assertEquals(30, phraseEnd(long, 15))
+        assertEquals(45, phraseEnd(long, 30))
+
+        assertEquals(DEFAULT_PHRASE_WORDS, 20)
+        assertEquals(5, clampPhraseWords(1))
+        assertEquals(40, clampPhraseWords(99))
+        assertEquals(20, clampPhraseWords(20))
     }
 
     @Test fun phraseNeverCrossesSentenceBoundary() {

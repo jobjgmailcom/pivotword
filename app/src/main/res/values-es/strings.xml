@@ -27,8 +27,8 @@
     <string name="speed_cancel">Cancelar</string>
     <string name="speed_delete">Borrar</string>
     <string name="speed_description">Velocidad: %1$d palabras por minuto. Toca para escribir otra.</string>
-    <string name="font_description">Cambiar fuente, tamaño y transición</string>
-    <string name="font_title">Fuente, tamaño y transición</string>
+    <string name="font_description">Cambiar fuente, tamaño y ajustes de lectura</string>
+    <string name="font_title">Fuente, tamaño y lectura</string>
     <string name="font_sample">Leer descansa la vista y afina la mente</string>
     <string name="font_system">Sistema</string>
     <string name="font_size">Tamaño del texto</string>
@@ -36,6 +36,9 @@
     <string name="size_large">Grande</string>
     <string name="size_xlarge">Muy grande</string>
     <string name="font_back">Volver a la lectura</string>
+    <string name="phrase_words_title">Máx. palabras por frase</string>
+    <string name="phrase_words_hint">Solo en modo Frase; las frases más largas se reparten en partes iguales</string>
+    <string name="phrase_words_value">%1$d palabras</string>
     <string name="transition_title">Transición del texto</string>
     <string name="transition_hint">Solo en los modos Frase y Oración</string>
     <string name="transition_instant">Instantánea</string>

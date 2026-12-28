@@ -79,6 +79,8 @@ class ReaderService : AccessibilityService() {
     private var readingPackage: String? = null
     private var wpm = 250
     private var readingMode = ReadingMode.WORD
+    private var phraseWords = DEFAULT_PHRASE_WORDS
+    private var phraseWordsAtEdit = DEFAULT_PHRASE_WORDS
     private var transitionMs = DEFAULT_TRANSITION_MS
     /** Angezeigter Bereich in Wörtern: ein Wort, ein Satzteil oder die ganze Oración. */
     private var shownStart = -1
@@ -106,6 +108,7 @@ class ReaderService : AccessibilityService() {
         // Ältere Fassungen kannten nur Wort oder Oración.
         readingMode = prefs.getString("mode", null)?.let(::parseReadingMode)
             ?: if (prefs.getBoolean("sentenceMode", false)) ReadingMode.SENTENCE else ReadingMode.WORD
+        phraseWords = clampPhraseWords(prefs.getInt("phraseWords", DEFAULT_PHRASE_WORDS))
         transitionMs = clampTransitionMs(prefs.getInt("transitionMs", DEFAULT_TRANSITION_MS))
         fontKey = normalizeFontKey(prefs.getString("font", FONT_DEFAULT))
         fontSizeStep = clampFontSizeStep(prefs.getInt("fontSize", DEFAULT_FONT_SIZE_STEP))
@@ -385,7 +388,7 @@ class ReaderService : AccessibilityService() {
 
     /** Ende der Leseeinheit ab [start]: Satzteil im Frase-Modus, sonst die ganze Oración. */
     private fun unitEnd(start: Int): Int =
-        if (readingMode == ReadingMode.PHRASE) phraseEnd(words, start) else sentenceEnd(words, start)
+        if (readingMode == ReadingMode.PHRASE) phraseEnd(words, start, phraseWords) else sentenceEnd(words, start)
 
     /** Zeigt den nächsten Satz oder Satzteil, sobald er vollständig nachgeladen ist. */
     private fun tickBlock() {
@@ -420,9 +423,7 @@ class ReaderService : AccessibilityService() {
         val end = unitEnd(start)
         if (end < words.size || atEnd || end <= start) return true
         val last = words[end - 1]
-        if (endsSentence(last)) return true
-        return readingMode == ReadingMode.PHRASE &&
-            (endsPhrase(last) || end - start >= MAX_PHRASE_WORDS)
+        return endsPhrase(last)
     }
 
     private fun endOfText() {
@@ -470,7 +471,7 @@ class ReaderService : AccessibilityService() {
         if (readingMode != ReadingMode.WORD) {
             // shownStart ist das erste Wort des angezeigten Blocks; zurück geht es zum vorigen.
             val from = if (shownStart in words.indices) shownStart else (index - 1).coerceAtLeast(0)
-            index = if (readingMode == ReadingMode.PHRASE) previousPhrase(words, from) else previousSentence(words, from)
+            index = if (readingMode == ReadingMode.PHRASE) previousPhrase(words, from, phraseWords) else previousSentence(words, from)
             if (playing) play() else showBlockAt(index)
             return
         }
@@ -520,7 +521,7 @@ class ReaderService : AccessibilityService() {
             }
             ReadingMode.PHRASE, ReadingMode.SENTENCE -> {
                 // Den Block zeigen, in dem das zuletzt gelesene Wort steht.
-                val start = if (mode == ReadingMode.PHRASE) phraseStart(words, last) else sentenceStart(words, last)
+                val start = if (mode == ReadingMode.PHRASE) phraseStart(words, last, phraseWords) else sentenceStart(words, last)
                 index = start
                 if (playing) play() else showBlockAt(start)
             }
@@ -913,6 +914,7 @@ class ReaderService : AccessibilityService() {
         val container = panel ?: return
         if (editingSpeed || editingFont || finding) return
         resumeAfterEdit = playing
+        phraseWordsAtEdit = phraseWords
         pause()
         editingFont = true
         container.removeAllViews()
@@ -1012,6 +1014,50 @@ class ReaderService : AccessibilityService() {
         paintSizes()
         editor.addView(sizeRow, LinearLayout.LayoutParams(-1, -2))
 
+        // Maximale Wörter pro Satzteil im Frase-Modus; längere natürliche Phrasen werden gleichmäßig geteilt.
+        editor.addView(TextView(this).apply {
+            setText(R.string.phrase_words_title)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(2)
+        })
+        val phraseWordsLabel = TextView(this).apply {
+            textSize = 15f
+            gravity = Gravity.END
+            setTextColor(Color.WHITE)
+            text = phraseWordsText(phraseWords)
+        }
+        val phraseWordsBar = SeekBar(this).apply {
+            max = MAX_PHRASE_WORDS - MIN_PHRASE_WORDS
+            progress = clampPhraseWords(phraseWords) - MIN_PHRASE_WORDS
+            contentDescription = getString(R.string.phrase_words_title)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    phraseWords = clampPhraseWords(value + MIN_PHRASE_WORDS)
+                    phraseWordsLabel.text = phraseWordsText(phraseWords)
+                    prefs.edit().putInt("phraseWords", phraseWords).apply()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        val phraseWordsRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(phraseWordsBar, LinearLayout.LayoutParams(0, dp(40), 1f))
+            addView(phraseWordsLabel, LinearLayout.LayoutParams(dp(110), -2))
+        }
+        editor.addView(phraseWordsRow, LinearLayout.LayoutParams(-1, -2))
+        editor.addView(TextView(this).apply {
+            setText(R.string.phrase_words_hint)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }, LinearLayout.LayoutParams(-1, -2))
+
         // Übergang zwischen Blöcken in den Modi Frase und Oración; 0 ms bedeutet sofort.
         editor.addView(TextView(this).apply {
             setText(R.string.transition_title)
@@ -1070,12 +1116,19 @@ class ReaderService : AccessibilityService() {
     private fun transitionText(ms: Int): String =
         if (ms <= 0) getString(R.string.transition_instant) else getString(R.string.transition_ms, ms)
 
+    private fun phraseWordsText(words: Int): String = getString(R.string.phrase_words_value, words)
+
     private fun closeFontEditor() {
         if (!editingFont) return
         editingFont = false
         val resume = resumeAfterEdit
         resumeAfterEdit = false
         val container = panel ?: return
+        if (phraseWordsAtEdit != phraseWords && readingMode == ReadingMode.PHRASE && words.isNotEmpty() && !atEnd) {
+            // Mit neuem Maximum den Satzteil neu bestimmen, in dem das zuletzt Gelesene liegt.
+            index = phraseStart(words, (index - 1).coerceAtLeast(0), phraseWords)
+            if (!resume) showBlockAt(index)
+        }
         container.removeAllViews()
         container.addView(readerView, LinearLayout.LayoutParams(-1, -1))
         if (resume) play()

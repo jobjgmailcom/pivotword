@@ -27,8 +27,8 @@
     <string name="speed_cancel">Abbrechen</string>
     <string name="speed_delete">Löschen</string>
     <string name="speed_description">Geschwindigkeit: %1$d Wörter pro Minute. Tippen, um eine andere Zahl einzugeben.</string>
-    <string name="font_description">Schrift, Größe und Übergang ändern</string>
-    <string name="font_title">Schrift, Größe und Übergang</string>
+    <string name="font_description">Schrift, Größe und Leseeinstellungen ändern</string>
+    <string name="font_title">Schrift, Größe und Lesen</string>
     <string name="font_sample">Lesen entspannt die Augen und schärft den Sinn</string>
     <string name="font_system">System</string>
     <string name="font_size">Textgröße</string>
@@ -36,6 +36,9 @@
     <string name="size_large">Groß</string>
     <string name="size_xlarge">Sehr groß</string>
     <string name="font_back">Zurück zum Lesen</string>
+    <string name="phrase_words_title">Max. Wörter pro Satzteil</string>
+    <string name="phrase_words_hint">Nur im Modus Satzteil; längere Satzteile werden gleichmäßig geteilt</string>
+    <string name="phrase_words_value">%1$d Wörter</string>
     <string name="transition_title">Textübergang</string>
     <string name="transition_hint">Nur in den Modi Satzteil und Satz</string>
     <string name="transition_instant">Sofort</string>

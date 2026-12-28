@@ -104,8 +104,12 @@ enum class ReadingMode(val key: String) { WORD("word"), PHRASE("phrase"), SENTEN
 fun parseReadingMode(key: String?): ReadingMode =
     ReadingMode.entries.firstOrNull { it.key == key } ?: ReadingMode.WORD
 
-/** Höchstens so viele Wörter in einem Satzteil, wenn keine Pause den Satz gliedert. */
-const val MAX_PHRASE_WORDS = 7
+/** Standard-Maximum an Wörtern pro Satzteil; nur längere Phrasen werden geteilt. */
+const val DEFAULT_PHRASE_WORDS = 20
+const val MIN_PHRASE_WORDS = 5
+const val MAX_PHRASE_WORDS = 40
+
+fun clampPhraseWords(value: Int): Int = value.coerceIn(MIN_PHRASE_WORDS, MAX_PHRASE_WORDS)
 
 private const val PHRASE_BREAKS = ",;:—–"
 
@@ -117,36 +121,70 @@ fun endsPhrase(word: Word): Boolean {
     return text.last() in PHRASE_BREAKS || text.all { it in "—–-" }
 }
 
-/** Ende (exklusiv) des Satzteils ab [start]: an einer Pause oder nach [MAX_PHRASE_WORDS] Wörtern. */
-fun phraseEnd(words: List<Word>, start: Int): Int {
-    val from = start.coerceAtLeast(0)
-    var i = from
+/** Letztes Wort der natürlichen Phrase (bis zur nächsten Pause) ab [start]. */
+private fun naturalPhraseEnd(words: List<Word>, start: Int): Int {
+    var i = start
     while (i < words.size) {
         if (endsPhrase(words[i])) return i + 1
-        if (i - from + 1 >= MAX_PHRASE_WORDS) return i + 1
         i++
     }
     return words.size
 }
 
+/** Erstes Wort der natürlichen Phrase, in der [at] liegt. */
+private fun naturalPhraseStart(words: List<Word>, at: Int): Int {
+    var i = at.coerceIn(0, words.lastIndex)
+    while (i > 0 && !endsPhrase(words[i - 1])) i--
+    return i
+}
+
+/**
+ * Ende (exklusiv) des angezeigten Satzteils ab [start]. Natürliche Phrasen bleiben bis
+ * [maxWords] Wörter ganz; längere werden in möglichst gleich große Teile zerlegt.
+ */
+fun phraseEnd(words: List<Word>, start: Int, maxWords: Int = DEFAULT_PHRASE_WORDS): Int {
+    val from = start.coerceAtLeast(0)
+    if (from >= words.size) return words.size
+    val limit = maxWords.coerceAtLeast(1)
+    val naturalStart = naturalPhraseStart(words, from)
+    val naturalEnd = naturalPhraseEnd(words, naturalStart)
+    val total = naturalEnd - naturalStart
+    val parts = (total + limit - 1) / limit
+    val base = total / parts
+    val extra = total % parts
+    var chunkStart = naturalStart
+    for (index in 0 until parts) {
+        val chunkEnd = chunkStart + base + if (index < extra) 1 else 0
+        if (from < chunkEnd) return chunkEnd
+        chunkStart = chunkEnd
+    }
+    return naturalEnd
+}
+
 /** Anfang des Satzteils, in dem [at] liegt. */
-fun phraseStart(words: List<Word>, at: Int): Int {
+fun phraseStart(words: List<Word>, at: Int, maxWords: Int = DEFAULT_PHRASE_WORDS): Int {
     if (words.isEmpty()) return 0
     val target = at.coerceIn(0, words.lastIndex)
-    var s = sentenceStart(words, target)
-    while (s <= target) {
-        val e = phraseEnd(words, s)
-        if (target < e) return s
-        if (e <= s) break
-        s = e
+    val limit = maxWords.coerceAtLeast(1)
+    val naturalStart = naturalPhraseStart(words, target)
+    val naturalEnd = naturalPhraseEnd(words, naturalStart)
+    val total = naturalEnd - naturalStart
+    val parts = (total + limit - 1) / limit
+    val base = total / parts
+    val extra = total % parts
+    var chunkStart = naturalStart
+    for (index in 0 until parts) {
+        val size = base + if (index < extra) 1 else 0
+        if (target < chunkStart + size) return chunkStart
+        chunkStart += size
     }
-    return s.coerceAtMost(words.lastIndex)
+    return naturalStart
 }
 
 /** Anfang des Satzteils, der vor [index] liegt (oder der [index] enthält), analog zu [previousSentence]. */
-fun previousPhrase(words: List<Word>, index: Int): Int {
+fun previousPhrase(words: List<Word>, index: Int, maxWords: Int = DEFAULT_PHRASE_WORDS): Int {
     if (words.isEmpty()) return 0
-    return phraseStart(words, (index - 1).coerceAtLeast(0))
+    return phraseStart(words, (index - 1).coerceAtLeast(0), maxWords)
 }
 
 /** Anzeigedauer einer Oración: die Summe der Zeiten ihrer Wörter. */

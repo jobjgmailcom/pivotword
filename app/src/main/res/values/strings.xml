@@ -28,8 +28,8 @@
     <string name="speed_cancel">Cancel</string>
     <string name="speed_delete">Delete</string>
     <string name="speed_description">Speed: %1$d words per minute. Tap to type another speed.</string>
-    <string name="font_description">Change font, size and transition</string>
-    <string name="font_title">Font, size and transition</string>
+    <string name="font_description">Change font, size and reading settings</string>
+    <string name="font_title">Font, size and reading</string>
     <string name="font_sample">Reading rests the eyes and sharpens the mind</string>
     <string name="font_system">System</string>
     <string name="font_size">Text size</string>
@@ -37,6 +37,9 @@
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
     <string name="font_back">Back to reading</string>
+    <string name="phrase_words_title">Max. words per phrase</string>
+    <string name="phrase_words_hint">Phrase mode only; longer phrases are split evenly</string>
+    <string name="phrase_words_value">%1$d words</string>
     <string name="transition_title">Text transition</string>
     <string name="transition_hint">Phrase and sentence modes only</string>
     <string name="transition_instant">Instant</string>

@@ -20,9 +20,11 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
   above that. Changing the speed while reading recalculates the time left for the word or block on screen.
 - **Word, phrase and sentence modes.** A Word / Phrase / Sentence switch above the controls changes the reading unit,
   also in the middle of reading. Phrase mode splits text at natural pauses (commas, semicolons, colons, dashes and
-  sentence endings) and falls back to groups of up to seven words when there is no pause. Phrase and sentence blocks
-  stay on screen for the time their words would take one at a time, with the same pauses for commas, full stops and
-  paragraphs. In word mode the red pivot letter stays fixed; blocks are wrapped and centred in a fixed text area.
+  sentence endings). A phrase without pauses stays whole up to a configurable limit of **20 words** by default
+  (adjustable from 5 to 40 in the **Aa** editor); only longer phrases are split evenly into parts (for example 10 words
+  with a limit of 6 become 5 and 5, never 7 and 1). Phrase and sentence blocks stay on screen for the time their words
+  would take one at a time, with the same pauses for commas, full stops and paragraphs. In word mode the red pivot
+  letter stays fixed; blocks are wrapped and centred in a fixed text area.
 - **Adjustable soft transition.** Phrase and sentence modes cross-fade from the previous block to the next. The duration
   can be set in the **Aa** editor from instant (0 ms) to 300 ms in 20 ms steps; the default is a soft 140 ms fade. It
   runs inside the reading time without shortening it and is capped at a quarter of each block's display time, so fast
@@ -31,8 +33,8 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
   navigation bars. Tapping the text pauses or resumes; ✕ closes it and brings back the floating bubble.
 - **Built-in reading fonts and text sizes.** The **Aa** button in the reader opens a list of five fonts included in the
   app, each shown with a sample in its own typeface: Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic and Andika
-  (plus the system font), the text sizes Normal, Large and Extra large, and the block transition duration. All are
-  remembered between sessions.
+  (plus the system font), the text sizes Normal, Large and Extra large, the maximum words per phrase and the block
+  transition duration. All are remembered between sessions.
 - **Picks up where you left off.** Leaving a page saves the last sentence or phrase on screen as a hash (never as
   readable text). Tapping the bubble again on the same page starts at that sentence, also after reopening the app,
   instead of at the top of the page. If the app reopened further up in a long page, the reader scrolls down a few
@@ -99,9 +101,9 @@ That is a powerful permission, so here is what this one does with it:
   It keeps the text in memory until you close the reading window.
 - The reading window doesn't show up in screenshots or recordings, and it closes when the screen turns off.
 - It has no internet permission and doesn't pass your text on to other apps.
-- Only your app selection, the speed, the bubble position, the reading mode, the reading font, size and transition, and
-  a fingerprint of the last sentence or phrase per app are stored, never the text you read. The fingerprint is a
-  numeric hash of that block's words
+- Only your app selection, the speed, the bubble position, the reading mode, the reading font, size, maximum words per
+  phrase and transition, and a fingerprint of the last sentence or phrase per app are stored, never the text you read.
+  The fingerprint is a numeric hash of that block's words
   together with how many words it covers; it is used only to find the same block again and cannot be turned back
   into readable text.
 
