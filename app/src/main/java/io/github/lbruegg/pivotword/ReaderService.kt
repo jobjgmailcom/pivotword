@@ -31,6 +31,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -38,6 +39,9 @@ private const val PREFETCH_WORDS = 25
 private const val SCROLL_SETTLE_MS = 700L
 private const val MAX_EMPTY_SCROLLS = 8
 private const val MAX_MISSES = 6
+private const val MAX_FIND_SCROLLS = 12
+private const val PROGRESS_INTERVAL_MS = 2000L
+private const val KEY_PROGRESS = "progress."
 private const val SYSTEM_UI = "com.android.systemui"
 
 /** Beschriftungen von Bedienelementen und Dateinamen von Bildern sind kein Lesetext. */
@@ -78,12 +82,26 @@ class ReaderService : AccessibilityService() {
     private var shownAt = 0L
     private var shownFor = 0L
     private var editingSpeed = false
+    private var editingFont = false
     private var resumeAfterEdit = false
     private var speedEntry = ""
+    private var fontKey = FONT_DEFAULT
+    private var fontSizeStep = DEFAULT_FONT_SIZE_STEP
+    /** Zuletzt gespeicherter Verlauf und wann, damit nicht jedes Wort auf die Platte geht. */
+    private var persistedAnchor: ReadingAnchor? = null
+    private var persistedAt = 0L
+    /** Während der Suche nach der letzten Lesestelle läuft kein Lesetakt. */
+    private var finding = false
+    private var findAnchor: ReadingAnchor? = null
+    private var findSteps = 0
+    private var findBack = 0
+    private var findEmpty = 0
 
     override fun onServiceConnected() {
         wpm = clampWpm(prefs.getInt("wpm", 250))
         sentenceMode = prefs.getBoolean("sentenceMode", false)
+        fontKey = normalizeFontKey(prefs.getString("font", FONT_DEFAULT))
+        fontSizeStep = clampFontSizeStep(prefs.getInt("fontSize", DEFAULT_FONT_SIZE_STEP))
         prefs.registerOnSharedPreferenceChangeListener(appsChanged)
         listenToReadableApps()
         registerReceiver(screenLock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) })
@@ -254,7 +272,10 @@ class ReaderService : AccessibilityService() {
 
     // --- Ablauf ---
 
-    /** Beginnt oben auf dem Bildschirm oder, falls angegeben, beim Satz an dieser Stelle. */
+    /**
+     * Beginnt oben auf dem Bildschirm, beim Satz an der angetippten Stelle oder an der zuletzt
+     * gelesenen Oración, wenn die App noch dieselbe Seite zeigt.
+     */
     private fun startReading(at: Point? = null) {
         // Ein entferntes Fenster bekommt noch die Tipps, die schon unterwegs waren.
         if (panel != null) return
@@ -265,19 +286,38 @@ class ReaderService : AccessibilityService() {
         atEnd = false
         loading = false
         emptyScrolls = 0
+        shownStart = -1
+        shownEnd = -1
+        finding = false
+        findAnchor = null
+        persistedAnchor = null
+        persistedAt = 0L
         val area = textArea()
         val nodes = mutableListOf<AccessibilityNodeInfo>()
         if (area == null || !appendUnread(area, nodes)) {
             showHint(R.string.no_text)
             return
         }
+        readingPackage = area.packageName?.toString()
         if (at != null) {
             val hit = fragmentAt(lastVisible, at.x, at.y)
             val fragment = lastVisible[hit]
             val offset = letterAt(nodes[hit], fragment.text.length, at) ?: estimatedOffset(fragment, at.x, at.y)
             index = sentenceAt(lastVisible, hit, offset)
+        } else {
+            val saved = savedAnchor(readingPackage)
+            val found = saved?.let { findAnchor(words, it) }
+            if (found != null) {
+                index = sentenceStart(words, found)
+            } else if (saved != null) {
+                // Die App ist weiter oben: erst nach der Stelle suchen, sonst oben beginnen.
+                bubble?.let(::remove)
+                bubble = null
+                showPanel()
+                startFinding(saved)
+                return
+            }
         }
-        readingPackage = area.packageName?.toString()
         bubble?.let(::remove)
         bubble = null
         showPanel()
@@ -285,6 +325,7 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun play() {
+        if (finding) return
         if (words.isEmpty()) return
         if (index >= words.size) {
             // Nach "Ende" erneut versuchen, etwa weil zum nächsten Kapitel gewischt wurde.
@@ -302,6 +343,7 @@ class ReaderService : AccessibilityService() {
         playing = false
         handler.removeCallbacks(tick)
         shownFor = 0L
+        persistProgress(force = true)
         if (panel == null) return
         playButton.text = "▶\uFE0E"
         panel?.keepScreenOn = false
@@ -369,8 +411,10 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun endOfText() {
+        persistProgress(force = true)
         wordView.word = getString(R.string.end)
         shownStart = -1
+        shownEnd = -1
         shownFor = 0L
         pause()
     }
@@ -381,6 +425,7 @@ class ReaderService : AccessibilityService() {
         shownEnd = end
         shownFor = readingTime(start, end)
         shownAt = SystemClock.uptimeMillis()
+        persistProgress()
     }
 
     private fun readingTime(start: Int, end: Int): Long =
@@ -406,7 +451,7 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun back() {
-        if (words.isEmpty()) return
+        if (finding || words.isEmpty()) return
         if (sentenceMode) {
             // shownStart ist das erste Wort der angezeigten Oración; zurück geht es zur vorigen.
             val from = if (shownStart in words.indices) shownStart else (index - 1).coerceAtLeast(0)
@@ -428,6 +473,7 @@ class ReaderService : AccessibilityService() {
         shownEnd = end
         shownFor = 0L
         index = end
+        persistProgress(force = true)
     }
 
     private fun showWordAt(at: Int) {
@@ -437,11 +483,12 @@ class ReaderService : AccessibilityService() {
         shownEnd = at + 1
         shownFor = 0L
         index = at + 1
+        persistProgress(force = true)
     }
 
     /** Wechselt zwischen Wort- und Oraciónmodus, auch mitten im Lesen. */
     private fun setMode(sentence: Boolean) {
-        if (sentenceMode == sentence) return
+        if (finding || sentenceMode == sentence) return
         sentenceMode = sentence
         prefs.edit().putBoolean("sentenceMode", sentenceMode).apply()
         styleModeButtons()
@@ -498,6 +545,127 @@ class ReaderService : AccessibilityService() {
         misses = 0
         handler.removeCallbacks(watch)
         handler.postDelayed(watch, 1000)
+    }
+
+    // --- Letzte Lesestelle ---
+
+    private fun progressKey(pkg: String?): String? = pkg?.let { KEY_PROGRESS + it }
+
+    private fun savedAnchor(pkg: String?): ReadingAnchor? =
+        progressKey(pkg)?.let { decodeAnchor(prefs.getString(it, null)) }
+
+    /** Sichert die Lesestelle als Hash der Oración bis zum angezeigten Wort, nie als Text. */
+    private fun persistProgress(force: Boolean = false) {
+        val key = progressKey(readingPackage) ?: return
+        if (shownStart < 0 || shownEnd <= shownStart || shownEnd > words.size) return
+        val last = shownEnd - 1
+        val anchor = anchorAt(words, sentenceStart(words, last), last + 1) ?: return
+        if (anchor == persistedAnchor) return
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - persistedAt < PROGRESS_INTERVAL_MS) return
+        prefs.edit().putString(key, encodeAnchor(anchor)).apply()
+        persistedAnchor = anchor
+        persistedAt = now
+    }
+
+    private val findStep = Runnable { searchNext() }
+    private val findBackStep = Runnable { scrollBackToTop() }
+
+    /** Die App ist weiter oben als die letzte Lesestelle: nach ihr suchen, sonst oben beginnen. */
+    private fun startFinding(saved: ReadingAnchor) {
+        finding = true
+        findAnchor = saved
+        findSteps = 0
+        findBack = 0
+        findEmpty = 0
+        playing = false
+        handler.removeCallbacks(tick)
+        wordView.sentence = getString(R.string.finding_progress)
+        playButton.text = "▶\uFE0E"
+        playButton.isEnabled = false
+        playButton.alpha = 0.4f
+        handler.removeCallbacks(findStep)
+        handler.removeCallbacks(findBackStep)
+        handler.post(findStep)
+    }
+
+    private fun searchNext() {
+        if (!finding) return
+        val saved = findAnchor
+        val area = textArea()
+        if (saved == null || area == null) return findFailed()
+        if (appendUnread(area)) {
+            findEmpty = 0
+            val found = findAnchor(words, saved)
+            if (found != null) return finishFinding(found)
+        } else if (findSteps > 0 && ++findEmpty >= 2) {
+            // Zweimal gescrollt und kein neuer Text: Seite zu Ende oder Text nicht lesbar.
+            return findFailed()
+        }
+        if (findSteps >= MAX_FIND_SCROLLS || !area.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            return findFailed()
+        }
+        findSteps++
+        handler.postDelayed(findStep, SCROLL_SETTLE_MS)
+    }
+
+    private fun finishFinding(at: Int) {
+        finding = false
+        findAnchor = null
+        handler.removeCallbacks(findStep)
+        handler.removeCallbacks(findBackStep)
+        reenablePlay()
+        wordView.sentence = ""
+        index = sentenceStart(words, at)
+        play()
+    }
+
+    private fun findFailed() {
+        handler.removeCallbacks(findStep)
+        findAnchor = null
+        findBack = findSteps
+        scrollBackToTop()
+    }
+
+    private fun scrollBackToTop() {
+        if (!finding) return
+        val area = textArea()
+        if (findBack > 0 && area != null && area.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+            findBack--
+            handler.postDelayed(findBackStep, SCROLL_SETTLE_MS)
+            return
+        }
+        finishBackAtTop()
+    }
+
+    /** Nach erfolgloser Suche wieder oben beginnen; die alte Stelle ist dann überholt. */
+    private fun finishBackAtTop() {
+        finding = false
+        findAnchor = null
+        handler.removeCallbacks(findStep)
+        handler.removeCallbacks(findBackStep)
+        progressKey(readingPackage)?.let { prefs.edit().remove(it).apply() }
+        lastVisible = emptyList()
+        words.clear()
+        index = 0
+        atEnd = false
+        loading = false
+        emptyScrolls = 0
+        val area = textArea()
+        if (area == null || !appendUnread(area)) {
+            closePanel()
+            showHint(R.string.no_text)
+            return
+        }
+        reenablePlay()
+        wordView.sentence = ""
+        play()
+    }
+
+    private fun reenablePlay() {
+        if (panel == null) return
+        playButton.isEnabled = true
+        playButton.alpha = 1f
     }
 
     // --- Fenster ---
@@ -619,6 +787,7 @@ class ReaderService : AccessibilityService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitInsetsTypes = 0
         }
         wordView = WordView(this).apply {
+            setReaderStyle(fontKey, fontSizeStep)
             setOnClickListener { if (playing) pause() else play() }
         }
         val reader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -641,6 +810,18 @@ class ReaderService : AccessibilityService() {
         }
         wordModeButton = modeButton(R.string.mode_word, R.string.mode_word_description, false)
         sentenceModeButton = modeButton(R.string.mode_sentence, R.string.mode_sentence_description, true)
+        modeRow.addView(TextView(this).apply {
+            text = "Aa"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = background(Color.rgb(38, 43, 56), 12)
+            contentDescription = getString(R.string.font_description)
+            setOnClickListener { openFontEditor() }
+        }, LinearLayout.LayoutParams(dp(52), dp(44)).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        })
         reader.addView(modeRow, LinearLayout.LayoutParams(-1, -2))
 
         val row = LinearLayout(this).apply {
@@ -696,6 +877,133 @@ class ReaderService : AccessibilityService() {
         style(sentenceModeButton, sentenceMode)
     }
 
+    // --- Schrift und Größe ---
+
+    private fun openFontEditor() {
+        val container = panel ?: return
+        if (editingSpeed || editingFont || finding) return
+        resumeAfterEdit = playing
+        pause()
+        editingFont = true
+        container.removeAllViews()
+        container.addView(buildFontEditor(), LinearLayout.LayoutParams(-1, -1))
+    }
+
+    private fun applyReaderStyle() {
+        wordView.setReaderStyle(fontKey, fontSizeStep)
+    }
+
+    private fun buildFontEditor(): LinearLayout {
+        val editor = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(12), dp(8), dp(8))
+        }
+        editor.addView(TextView(this).apply {
+            setText(R.string.font_title)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(4)
+            bottomMargin = dp(8)
+        })
+
+        // Jede Schrift zeigt sich selbst, damit man die Wirkung vor der Wahl sieht.
+        val sample = getString(R.string.font_sample)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rows = mutableListOf<Pair<String, TextView>>()
+        fun paintSelection() {
+            for ((key, view) in rows) {
+                val active = key == fontKey
+                view.background = background(if (active) Color.rgb(38, 43, 56) else Color.TRANSPARENT, 12)
+                view.setTextColor(if (active) WordView.ACCENT else Color.WHITE)
+            }
+        }
+        for (option in READER_FONTS) {
+            val label = if (option.key == FONT_SYSTEM) getString(R.string.font_system) else option.name
+            val row = TextView(this).apply {
+                text = "$label\n$sample"
+                textSize = 18f
+                setLineSpacing(0f, 1.15f)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                readerTypeface(this@ReaderService, option.key)?.let(::setTypeface)
+                setOnClickListener {
+                    fontKey = normalizeFontKey(option.key)
+                    prefs.edit().putString("font", fontKey).apply()
+                    applyReaderStyle()
+                    paintSelection()
+                }
+            }
+            rows += option.key to row
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(3)
+                bottomMargin = dp(3)
+            })
+        }
+        paintSelection()
+        editor.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        editor.addView(TextView(this).apply {
+            setText(R.string.font_size)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(6)
+        })
+        val sizeRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val sizeButtons = mutableListOf<TextView>()
+        fun paintSizes() {
+            sizeButtons.forEachIndexed { step, view ->
+                val active = step == fontSizeStep
+                view.background = background(if (active) WordView.ACCENT else Color.rgb(38, 43, 56), 12)
+                view.setTextColor(if (active) Color.rgb(24, 27, 36) else Color.LTGRAY)
+            }
+        }
+        listOf(R.string.size_normal, R.string.size_large, R.string.size_xlarge).forEachIndexed { step, label ->
+            val view = TextView(this).apply {
+                setText(label)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setOnClickListener {
+                    fontSizeStep = clampFontSizeStep(step)
+                    prefs.edit().putInt("fontSize", fontSizeStep).apply()
+                    applyReaderStyle()
+                    paintSizes()
+                }
+            }
+            sizeButtons += view
+            sizeRow.addView(view, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+        paintSizes()
+        editor.addView(sizeRow, LinearLayout.LayoutParams(-1, -2))
+
+        editor.addView(TextView(this).apply {
+            setText(R.string.font_back)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            contentDescription = getString(R.string.font_back)
+            setOnClickListener { closeFontEditor() }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        return editor
+    }
+
+    private fun closeFontEditor() {
+        if (!editingFont) return
+        editingFont = false
+        val resume = resumeAfterEdit
+        resumeAfterEdit = false
+        val container = panel ?: return
+        container.removeAllViews()
+        container.addView(readerView, LinearLayout.LayoutParams(-1, -1))
+        if (resume) play()
+    }
+
     // --- Geschwindigkeit von Hand eingeben ---
 
     /**
@@ -704,7 +1012,7 @@ class ReaderService : AccessibilityService() {
      */
     private fun editSpeed() {
         val container = panel ?: return
-        if (editingSpeed) return
+        if (editingSpeed || editingFont || finding) return
         resumeAfterEdit = playing
         pause()
         editingSpeed = true
@@ -852,8 +1160,13 @@ class ReaderService : AccessibilityService() {
         bubble = null
         panel = null
         editingSpeed = false
+        editingFont = false
         resumeAfterEdit = false
         speedEntry = ""
+        finding = false
+        findAnchor = null
+        shownStart = -1
+        shownEnd = -1
         hideHint()
         lastVisible = emptyList()
         words.clear()

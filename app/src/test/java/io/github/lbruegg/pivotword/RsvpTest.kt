@@ -1,6 +1,8 @@
 package io.github.lbruegg.pivotword
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -243,4 +245,73 @@ class RsvpTest {
         listOf("a", "...", "b"),
         unread(listOf("x", "..."), listOf("a", "...", "b")),
     )
+
+    @Test fun findsSentenceStartAroundWord() {
+        val words = toWords(page("First one. Second two three. Third."))
+        assertEquals(0, sentenceStart(words, 0))
+        assertEquals(0, sentenceStart(words, 1))
+        assertEquals(2, sentenceStart(words, 2))
+        assertEquals(2, sentenceStart(words, 4))
+        assertEquals(5, sentenceStart(words, 5))
+    }
+
+    @Test fun remembersPrefixOfLastSentence() {
+        val words = toWords(page("First one. Second two three."))
+        assertEquals(2, sentenceStart(words, 4))
+        val anchor = anchorAt(words, 2, 4)!! // "Second two"
+        val found = findAnchor(words, anchor)
+        assertEquals(2, found)
+        assertEquals(2, sentenceStart(words, found!!))
+        val later = anchorAt(words, 2, 5) // "Second two three."
+        assertNotEquals(anchor, later!!)
+        assertEquals(2, findAnchor(words, later))
+    }
+
+    @Test fun anchorIgnoresCaseAndPunctuationButNotWords() {
+        val a = toWords(page("Hola, mundo. Adiós."))
+        val b = toWords(page("hola mundo ADIÓS"))
+        assertEquals(anchorAt(a, 0, 2), anchorAt(b, 0, 2))
+        assertEquals(anchorAt(a, 0, 3), anchorAt(b, 0, 3))
+        assertNull(findAnchor(toWords(page("hola mundo")), anchorAt(a, 0, 3)!!))
+        assertNull(findAnchor(toWords(page("hola mundo ayer")), anchorAt(a, 0, 3)!!))
+    }
+
+    @Test fun anchorSurvivesDifferentPageBoundary() {
+        // Beim Lesen endete die geladene Seite am Wort "on"; beim Öffnen steht der ganze Absatz da.
+        val duringReading = toWords(page("Title", "The cat sat on"))
+        assertEquals(1, sentenceStart(duringReading, 4))
+        val anchor = anchorAt(duringReading, 1, 5)!!
+        val reopened = toWords(listOf(
+            Fragment("Title", 0, 0, 500, 50),
+            Fragment("The cat sat on the mat.", 0, 100, 500, 150),
+        ))
+        val found = findAnchor(reopened, anchor)
+        assertEquals(1, found)
+        assertEquals(1, sentenceStart(reopened, found!!))
+    }
+
+    @Test fun encodesAndDecodesAnchor() {
+        val anchor = ReadingAnchor(-1234567890123L, 7)
+        assertEquals(anchor, decodeAnchor(encodeAnchor(anchor)))
+        assertNull(decodeAnchor(null))
+        assertNull(decodeAnchor("abc"))
+        assertNull(decodeAnchor("12:0"))
+        assertNull(decodeAnchor("12:3:4"))
+    }
+
+    @Test fun readersPickBuiltInFontsAndSizesSafely() {
+        assertEquals(FONT_DEFAULT, normalizeFontKey(null))
+        assertEquals(FONT_DEFAULT, normalizeFontKey("unbekannt"))
+        assertEquals("literata", normalizeFontKey("literata"))
+        assertEquals(FONT_SYSTEM, normalizeFontKey(FONT_SYSTEM))
+        assertEquals(
+            listOf("atkinson", "lexend", "literata", "opendyslexic", "andika", FONT_SYSTEM),
+            READER_FONTS.map { it.key },
+        )
+        assertTrue(READER_FONTS.filter { it.asset != null }.all { it.asset!!.startsWith("fonts/") })
+        assertEquals(0, clampFontSizeStep(-1))
+        assertEquals(2, clampFontSizeStep(9))
+        assertEquals(1f, fontScale(0))
+        assertTrue(fontScale(1) > 1f && fontScale(2) > fontScale(1))
+    }
 }

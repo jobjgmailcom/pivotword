@@ -165,6 +165,59 @@ fun sentenceAt(fragments: List<Fragment>, hit: Int, offset: Int): Int {
     return previousSentence(words, words.size)
 }
 
+// --- Lesestelle merken ---
+
+/** Verlauf ohne lesbaren Text: Hash der Wörter vom Satzanfang bis zur zuletzt gezeigten Stelle. */
+data class ReadingAnchor(val hash: Long, val count: Int)
+
+private fun normalizeWord(text: String): String {
+    val letters = text.lowercase().filter { it.isLetterOrDigit() }
+    return letters.ifEmpty { text.lowercase().trim() }
+}
+
+/** Hash über die Wörter [start, end); null, wenn der Bereich nicht in [words] liegt. */
+fun anchorAt(words: List<Word>, start: Int, end: Int): ReadingAnchor? {
+    if (start < 0 || end <= start || end > words.size) return null
+    var hash = -0x340d631b7bdddcdbL
+    for (i in start until end) {
+        for (c in normalizeWord(words[i].text)) {
+            hash = (hash xor c.code.toLong()) * 0x100000001b3L
+        }
+        hash = (hash xor 0x1fL) * 0x100000001b3L
+    }
+    return ReadingAnchor(hash, end - start)
+}
+
+/** Anfang des Satzes, in dem [at] liegt. */
+fun sentenceStart(words: List<Word>, at: Int): Int {
+    if (words.isEmpty()) return 0
+    var i = at.coerceIn(0, words.lastIndex)
+    while (i > 0 && !endsSentence(words[i - 1])) i--
+    return i
+}
+
+/**
+ * Sucht die Stelle, deren Folgewörter zum Verlauf passen. Bewusst nicht nur an Satzanfängen:
+ * Beim seitenweisen Nachladen können Satzgrenzen anders liegen als beim Lesen.
+ */
+fun findAnchor(words: List<Word>, anchor: ReadingAnchor): Int? {
+    if (anchor.count <= 0 || anchor.count > words.size) return null
+    for (start in 0..words.size - anchor.count) {
+        if (anchorAt(words, start, start + anchor.count) == anchor) return start
+    }
+    return null
+}
+
+fun encodeAnchor(anchor: ReadingAnchor): String = "${anchor.hash}:${anchor.count}"
+
+fun decodeAnchor(text: String?): ReadingAnchor? {
+    val parts = text?.split(':') ?: return null
+    if (parts.size != 2) return null
+    val hash = parts[0].toLongOrNull() ?: return null
+    val count = parts[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
+    return ReadingAnchor(hash, count)
+}
+
 /**
  * Was gegenüber dem vorigen Bildschirm neu ist. Text, der auf beiden ganz oben oder ganz unten steht,
  * ist fest (Kopfzeile, Cookie-Hinweis) oder schon gelesen; dazwischen überlappen sich Ende und Anfang.

@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.lbruegg.pivotword"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
     signingConfigs {
         if (signing != null) create("release") {
@@ -29,7 +29,12 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            // Mit hinterlegtem Schlüssel nutzt auch der Fork-Build immer dasselbe Zertifikat,
+            // damit eine neue Fassung über die installierte gelegt werden kann.
+            if (signing != null) signingConfig = signingConfigs.getByName("release")
+        }
         release { signingConfig = signingConfigs.findByName("release") }
     }
     compileOptions {

@@ -24,4 +24,14 @@
     <string name="speed_cancel">Abbrechen</string>
     <string name="speed_delete">Löschen</string>
     <string name="speed_description">Geschwindigkeit: %1$d Wörter pro Minute. Tippen, um eine andere Zahl einzugeben.</string>
+    <string name="font_description">Schrift und Größe ändern</string>
+    <string name="font_title">Schrift und Größe</string>
+    <string name="font_sample">Lesen entspannt die Augen und schärft den Sinn</string>
+    <string name="font_system">System</string>
+    <string name="font_size">Textgröße</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Groß</string>
+    <string name="size_xlarge">Sehr groß</string>
+    <string name="font_back">Zurück zum Lesen</string>
+    <string name="finding_progress">Suche, wo du aufgehört hast…</string>
 </resources>

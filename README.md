@@ -23,10 +23,19 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
   one at a time, with the same pauses for commas, full stops and paragraphs.
 - **Full-screen reader.** Reading starts in a full-screen window that covers the app below, including the status and
   navigation bars. Tapping the text pauses or resumes; ✕ closes it and brings back the floating bubble.
+- **Built-in reading fonts and text sizes.** The **Aa** button in the reader opens a list of five fonts included in the
+  app, each shown with a sample in its own typeface: Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic and Andika
+  (plus the system font). The text size can be set to Normal, Large or Extra large. Both are remembered between sessions.
+- **Picks up where you left off.** Leaving a page saves the last sentence on screen as a hash (never as readable text).
+  Tapping the bubble again on the same page starts at that sentence, also after reopening the app, instead of at the top
+  of the page. If the app reopened further up in a long page, the reader scrolls down a few screens to find the spot;
+  if it is not there (another page or article), reading starts at the top as before.
 - **Spanish translation** in addition to English and German.
 - **GitHub Actions build.** Every push runs the unit tests, builds the debug APK and uploads it as the
   `pivotword-debug-apk` artifact on the workflow run page. The debug APK is labelled "Pivotword Fork" and installs next
-  to the original app (`io.github.lbruegg.pivotword.debug`).
+  to the original app (`io.github.lbruegg.pivotword.debug`). Builds are signed with the fork's own fixed key when the
+  `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS` repository secrets are set, so newer builds
+  install over older ones without uninstalling.
 
 ## Why it helps
 
@@ -51,6 +60,8 @@ This method is called RSVP, short for rapid serial visual presentation.
 - **Your speed.** Choose from 1 to 1000 words per minute while you read, or type an exact value.
 - **Easy to catch up.** Jump back a sentence, or tap the word to pause.
 - **Word or sentence.** Read one word at a time or a whole sentence at a time.
+- **Fonts for long reading.** Choose Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic or Andika, and a text size
+  that suits you.
 - **English, German and Spanish.** The app follows the language of your device.
 - **Out of the way.** Move the bubble wherever you like; the reading window opens full screen.
 - **Private.** Your text stays on your device. No internet permission, no ads, no tracking, no account.
@@ -64,7 +75,7 @@ This method is called RSVP, short for rapid serial visual presentation.
    restricted setting, open the app info of Pivotword, tap the three-dot menu and allow restricted settings.
 4. Open something to read and tap the bubble, or hold it to choose where to start.
 
-Reading starts at the topmost visible paragraph. To start somewhere else, hold the bubble,
+Tapping the bubble continues at the last sentence you saw on that page. To start somewhere else, hold the bubble,
 then tap the text at that spot, or swipe to cancel.
 When it says "End", go to the next chapter or page and press play.
 
@@ -79,7 +90,10 @@ That is a powerful permission, so here is what this one does with it:
   It keeps the text in memory until you close the reading window.
 - The reading window doesn't show up in screenshots or recordings, and it closes when the screen turns off.
 - It has no internet permission and doesn't pass your text on to other apps.
-- Only your app selection, the speed and the bubble position are stored, never the text you read.
+- Only your app selection, the speed, the bubble position, the reading font and size, and a fingerprint of the last
+  sentence per app are stored, never the text you read. The fingerprint is a numeric hash of that sentence's words
+  together with how many words it covers; it is used only to find the same sentence again and cannot be turned back
+  into readable text.
 
 You don't have to take my word for it:
 
@@ -100,6 +114,9 @@ You don't have to take my word for it:
 - On web pages, menus and captions that are on screen are read as well. If a fixed bar changes its text while
   scrolling, such as a progress display, some paragraphs may be repeated.
 - It scrolls down, but doesn't turn pages sideways. In a paged reader, turn the page yourself and press play.
+  If you return to a different page than the one you left, reading starts at the top of that page.
+- In a long scrollable page that reopened at the top, finding the last sentence takes a moment per screen and stops
+  after about twelve screens; if the spot isn't found, reading starts at the top.
 - Languages written without spaces or from right to left are not supported.
 
 ## Build
@@ -112,6 +129,14 @@ Point `ANDROID_HOME` at your SDK, or set `sdk.dir` in `local.properties`.
 ```
 
 The debug build installs next to the released app as a separate app.
+
+Signing key: put `release.jks` and a `signing.properties` with `storePassword` and `keyAlias` in
+`~/.android/reader-app/` and both the release build and the debug fork build are signed with it. In GitHub Actions the
+workflow restores the same files from the repository secrets `SIGNING_KEYSTORE_BASE64` (base64 of `release.jks`),
+`SIGNING_STORE_PASSWORD` and `SIGNING_KEY_ALIAS`.
+
+The five reading fonts are distributed under the SIL Open Font License 1.1; their license texts are in
+`app/src/main/assets/licenses/`.
 
 ## License
 

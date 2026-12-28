@@ -17,6 +17,8 @@ jobs:
   build:
     name: Test and build debug APK
     runs-on: ubuntu-latest
+    env:
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -38,11 +40,27 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Set up signing key
+        if: env.SIGNING_KEYSTORE_BASE64 != ''
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          mkdir -p "$HOME/.android/reader-app"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/reader-app/release.jks"
+          printf 'storePassword=%s\nkeyAlias=%s\n' "$SIGNING_STORE_PASSWORD" "$SIGNING_KEY_ALIAS" > "$HOME/.android/reader-app/signing.properties"
+          chmod 600 "$HOME/.android/reader-app/release.jks" "$HOME/.android/reader-app/signing.properties"
+
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK signature
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

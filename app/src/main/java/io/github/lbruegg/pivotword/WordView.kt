@@ -28,6 +28,14 @@ class WordView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var fontSizeStep = DEFAULT_FONT_SIZE_STEP
+
+    /** Wendet Schrift und Größe aus den Einstellungen an. */
+    fun setReaderStyle(fontKey: String, sizeStep: Int) {
+        fontSizeStep = clampFontSizeStep(sizeStep)
+        paint.typeface = readerTypeface(context, fontKey)
+        invalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
@@ -39,7 +47,8 @@ class WordView(context: Context) : View(context) {
         val x = width * 0.4f
         val centerY = height / 2f
         // Auf dem ganzen Bildschirm darf das Wort deutlich größer sein als im alten kleinen Fenster.
-        paint.textSize = minOf(64 * density, width * 0.16f, height * 0.4f)
+        val scale = fontScale(fontSizeStep)
+        paint.textSize = minOf(64 * density * scale, width * 0.16f * scale, height * 0.4f * scale)
         if (word.isEmpty()) return
 
         paint.color = Color.WHITE
@@ -80,7 +89,7 @@ class WordView(context: Context) : View(context) {
         paint.textAlign = Paint.Align.CENTER
 
         // Größte Schrift suchen, bei der der ganze Satz auf den Bildschirm passt.
-        var size = 36 * density
+        var size = 36 * density * fontScale(fontSizeStep)
         var lines: List<String>
         while (true) {
             paint.textSize = size
