@@ -15,9 +15,12 @@
     <string name="faster">Faster</string>
     <string name="close">Close</string>
     <string name="mode_word">Word</string>
+    <string name="mode_phrase">Phrase</string>
     <string name="mode_sentence">Sentence</string>
     <string name="mode_word_description">Read word by word</string>
+    <string name="mode_phrase_description">Read phrase by phrase</string>
     <string name="mode_sentence_description">Read sentence by sentence</string>
+    <string name="phrase_back">Back one phrase</string>
     <string name="speed_title">Words per minute</string>
     <string name="speed_hint">Type a speed from 1 to 1000 words per minute</string>
     <string name="speed_invalid">Enter a number from 1 to 1000</string>
@@ -25,8 +28,8 @@
     <string name="speed_cancel">Cancel</string>
     <string name="speed_delete">Delete</string>
     <string name="speed_description">Speed: %1$d words per minute. Tap to type another speed.</string>
-    <string name="font_description">Change font and size</string>
-    <string name="font_title">Font and size</string>
+    <string name="font_description">Change font, size and transition</string>
+    <string name="font_title">Font, size and transition</string>
     <string name="font_sample">Reading rests the eyes and sharpens the mind</string>
     <string name="font_system">System</string>
     <string name="font_size">Text size</string>
@@ -34,5 +37,9 @@
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
     <string name="font_back">Back to reading</string>
+    <string name="transition_title">Text transition</string>
+    <string name="transition_hint">Phrase and sentence modes only</string>
+    <string name="transition_instant">Instant</string>
+    <string name="transition_ms" translatable="false">%1$d ms</string>
     <string name="finding_progress">Looking for where you left off…</string>
 </resources>

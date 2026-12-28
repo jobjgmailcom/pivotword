@@ -14,9 +14,12 @@
     <string name="faster">Schneller</string>
     <string name="close">Schließen</string>
     <string name="mode_word">Wort</string>
+    <string name="mode_phrase">Satzteil</string>
     <string name="mode_sentence">Satz</string>
     <string name="mode_word_description">Wort für Wort lesen</string>
+    <string name="mode_phrase_description">Satzteil für Satzteil lesen</string>
     <string name="mode_sentence_description">Satz für Satz lesen</string>
+    <string name="phrase_back">Einen Satzteil zurück</string>
     <string name="speed_title">Wörter pro Minute</string>
     <string name="speed_hint">Geschwindigkeit von 1 bis 1000 Wörtern pro Minute eingeben</string>
     <string name="speed_invalid">Bitte eine Zahl von 1 bis 1000 eingeben</string>
@@ -24,8 +27,8 @@
     <string name="speed_cancel">Abbrechen</string>
     <string name="speed_delete">Löschen</string>
     <string name="speed_description">Geschwindigkeit: %1$d Wörter pro Minute. Tippen, um eine andere Zahl einzugeben.</string>
-    <string name="font_description">Schrift und Größe ändern</string>
-    <string name="font_title">Schrift und Größe</string>
+    <string name="font_description">Schrift, Größe und Übergang ändern</string>
+    <string name="font_title">Schrift, Größe und Übergang</string>
     <string name="font_sample">Lesen entspannt die Augen und schärft den Sinn</string>
     <string name="font_system">System</string>
     <string name="font_size">Textgröße</string>
@@ -33,5 +36,8 @@
     <string name="size_large">Groß</string>
     <string name="size_xlarge">Sehr groß</string>
     <string name="font_back">Zurück zum Lesen</string>
+    <string name="transition_title">Textübergang</string>
+    <string name="transition_hint">Nur in den Modi Satzteil und Satz</string>
+    <string name="transition_instant">Sofort</string>
     <string name="finding_progress">Suche, wo du aufgehört hast…</string>
 </resources>

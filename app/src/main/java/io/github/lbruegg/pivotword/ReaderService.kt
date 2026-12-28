@@ -32,6 +32,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -60,7 +61,9 @@ class ReaderService : AccessibilityService() {
     private lateinit var playButton: TextView
     private lateinit var speedLabel: TextView
     private lateinit var wordModeButton: TextView
+    private lateinit var phraseModeButton: TextView
     private lateinit var sentenceModeButton: TextView
+    private lateinit var backButton: TextView
     private lateinit var readerView: LinearLayout
     private lateinit var speedDisplay: TextView
     private lateinit var speedMessage: TextView
@@ -75,8 +78,9 @@ class ReaderService : AccessibilityService() {
     private var misses = 0
     private var readingPackage: String? = null
     private var wpm = 250
-    private var sentenceMode = false
-    /** Angezeigter Bereich in Wörtern: im Wortmodus ein Wort, im Oraciónmodus die ganze Oración. */
+    private var readingMode = ReadingMode.WORD
+    private var transitionMs = DEFAULT_TRANSITION_MS
+    /** Angezeigter Bereich in Wörtern: ein Wort, ein Satzteil oder die ganze Oración. */
     private var shownStart = -1
     private var shownEnd = -1
     private var shownAt = 0L
@@ -99,7 +103,10 @@ class ReaderService : AccessibilityService() {
 
     override fun onServiceConnected() {
         wpm = clampWpm(prefs.getInt("wpm", 250))
-        sentenceMode = prefs.getBoolean("sentenceMode", false)
+        // Ältere Fassungen kannten nur Wort oder Oración.
+        readingMode = prefs.getString("mode", null)?.let(::parseReadingMode)
+            ?: if (prefs.getBoolean("sentenceMode", false)) ReadingMode.SENTENCE else ReadingMode.WORD
+        transitionMs = clampTransitionMs(prefs.getInt("transitionMs", DEFAULT_TRANSITION_MS))
         fontKey = normalizeFontKey(prefs.getString("font", FONT_DEFAULT))
         fontSizeStep = clampFontSizeStep(prefs.getInt("fontSize", DEFAULT_FONT_SIZE_STEP))
         prefs.registerOnSharedPreferenceChangeListener(appsChanged)
@@ -352,7 +359,7 @@ class ReaderService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             if (!playing) return
-            if (sentenceMode) tickSentence() else tickWord()
+            if (readingMode == ReadingMode.WORD) tickWord() else tickBlock()
         }
     }
 
@@ -376,22 +383,26 @@ class ReaderService : AccessibilityService() {
         }
     }
 
-    /** Zeigt die nächste Oración, sobald sie vollständig nachgeladen ist. */
-    private fun tickSentence() {
+    /** Ende der Leseeinheit ab [start]: Satzteil im Frase-Modus, sonst die ganze Oración. */
+    private fun unitEnd(start: Int): Int =
+        if (readingMode == ReadingMode.PHRASE) phraseEnd(words, start) else sentenceEnd(words, start)
+
+    /** Zeigt den nächsten Satz oder Satzteil, sobald er vollständig nachgeladen ist. */
+    private fun tickBlock() {
         if (index < words.size) {
-            if (!sentenceComplete(index)) {
+            if (!blockComplete(index)) {
                 loadMore()
-                if (!sentenceComplete(index)) {
+                if (!blockComplete(index)) {
                     shownFor = 0L
                     handler.postDelayed(tick, 100)
                     return
                 }
             }
             val start = index
-            val end = sentenceEnd(words, start)
+            val end = unitEnd(start)
             index = end
-            wordView.sentence = sentenceText(words, start, end)
             showFor(start, end)
+            wordView.showSentence(sentenceText(words, start, end), transitionDurationMs(transitionMs, shownFor))
             if (words.size - index <= PREFETCH_WORDS) loadMore()
             handler.postDelayed(tick, shownFor)
             return
@@ -403,11 +414,15 @@ class ReaderService : AccessibilityService() {
         }
     }
 
-    /** Ob die Oración ab [start] schon vollständig geladen ist. */
-    private fun sentenceComplete(start: Int): Boolean {
+    /** Ob der Block ab [start] schon vollständig geladen ist. */
+    private fun blockComplete(start: Int): Boolean {
         if (start >= words.size) return false
-        val end = sentenceEnd(words, start)
-        return end < words.size || endsSentence(words[end - 1]) || atEnd
+        val end = unitEnd(start)
+        if (end < words.size || atEnd || end <= start) return true
+        val last = words[end - 1]
+        if (endsSentence(last)) return true
+        return readingMode == ReadingMode.PHRASE &&
+            (endsPhrase(last) || end - start >= MAX_PHRASE_WORDS)
     }
 
     private fun endOfText() {
@@ -452,11 +467,11 @@ class ReaderService : AccessibilityService() {
 
     private fun back() {
         if (finding || words.isEmpty()) return
-        if (sentenceMode) {
-            // shownStart ist das erste Wort der angezeigten Oración; zurück geht es zur vorigen.
+        if (readingMode != ReadingMode.WORD) {
+            // shownStart ist das erste Wort des angezeigten Blocks; zurück geht es zum vorigen.
             val from = if (shownStart in words.indices) shownStart else (index - 1).coerceAtLeast(0)
-            index = previousSentence(words, from)
-            if (playing) play() else showSentenceAt(index)
+            index = if (readingMode == ReadingMode.PHRASE) previousPhrase(words, from) else previousSentence(words, from)
+            if (playing) play() else showBlockAt(index)
             return
         }
         // index zeigt auf das nächste Wort, angezeigt wird index - 1.
@@ -464,11 +479,11 @@ class ReaderService : AccessibilityService() {
         if (playing) play() else showWordAt(index)
     }
 
-    private fun showSentenceAt(start: Int) {
+    private fun showBlockAt(start: Int) {
         if (words.isEmpty()) return
         val from = start.coerceIn(0, words.lastIndex)
-        val end = sentenceEnd(words, from)
-        wordView.sentence = sentenceText(words, from, end)
+        val end = unitEnd(from)
+        wordView.showSentence(sentenceText(words, from, end), 0)
         shownStart = from
         shownEnd = end
         shownFor = 0L
@@ -486,23 +501,29 @@ class ReaderService : AccessibilityService() {
         persistProgress(force = true)
     }
 
-    /** Wechselt zwischen Wort- und Oraciónmodus, auch mitten im Lesen. */
-    private fun setMode(sentence: Boolean) {
-        if (finding || sentenceMode == sentence) return
-        sentenceMode = sentence
-        prefs.edit().putBoolean("sentenceMode", sentenceMode).apply()
+    /** Wechselt zwischen Wort, Frase und Oración, auch mitten im Lesen. */
+    private fun setMode(mode: ReadingMode) {
+        if (finding || readingMode == mode) return
+        readingMode = mode
+        prefs.edit()
+            .putString("mode", mode.key)
+            .putBoolean("sentenceMode", mode == ReadingMode.SENTENCE)
+            .apply()
         styleModeButtons()
         if (words.isEmpty()) return
         handler.removeCallbacks(tick)
         shownFor = 0L
-        if (sentenceMode) {
-            // Die Oración zeigen, in der das zuletzt gelesene Wort steht.
-            index = previousSentence(words, (index - 1).coerceAtLeast(0))
-            if (playing) play() else showSentenceAt(index)
-        } else if (playing) {
-            play()
-        } else {
-            showWordAt(index)
+        val last = (index - 1).coerceAtLeast(0)
+        when (mode) {
+            ReadingMode.WORD -> {
+                if (playing) play() else showWordAt(index.coerceAtMost(words.lastIndex))
+            }
+            ReadingMode.PHRASE, ReadingMode.SENTENCE -> {
+                // Den Block zeigen, in dem das zuletzt gelesene Wort steht.
+                val start = if (mode == ReadingMode.PHRASE) phraseStart(words, last) else sentenceStart(words, last)
+                index = start
+                if (playing) play() else showBlockAt(start)
+            }
         }
     }
 
@@ -580,7 +601,7 @@ class ReaderService : AccessibilityService() {
         findEmpty = 0
         playing = false
         handler.removeCallbacks(tick)
-        wordView.sentence = getString(R.string.finding_progress)
+        wordView.showSentence(getString(R.string.finding_progress), 0)
         playButton.text = "▶\uFE0E"
         playButton.isEnabled = false
         playButton.alpha = 0.4f
@@ -615,7 +636,7 @@ class ReaderService : AccessibilityService() {
         handler.removeCallbacks(findStep)
         handler.removeCallbacks(findBackStep)
         reenablePlay()
-        wordView.sentence = ""
+        wordView.showSentence("", 0)
         index = sentenceStart(words, at)
         play()
     }
@@ -658,7 +679,7 @@ class ReaderService : AccessibilityService() {
             return
         }
         reenablePlay()
-        wordView.sentence = ""
+        wordView.showSentence("", 0)
         play()
     }
 
@@ -797,19 +818,20 @@ class ReaderService : AccessibilityService() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        fun modeButton(label: Int, description: Int, sentence: Boolean) = TextView(this).apply {
+        fun modeButton(label: Int, description: Int, mode: ReadingMode) = TextView(this).apply {
             setText(label)
             textSize = 15f
             gravity = Gravity.CENTER
             contentDescription = getString(description)
-            setOnClickListener { setMode(sentence) }
+            setOnClickListener { setMode(mode) }
             modeRow.addView(this, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
                 marginStart = dp(4)
                 marginEnd = dp(4)
             })
         }
-        wordModeButton = modeButton(R.string.mode_word, R.string.mode_word_description, false)
-        sentenceModeButton = modeButton(R.string.mode_sentence, R.string.mode_sentence_description, true)
+        wordModeButton = modeButton(R.string.mode_word, R.string.mode_word_description, ReadingMode.WORD)
+        phraseModeButton = modeButton(R.string.mode_phrase, R.string.mode_phrase_description, ReadingMode.PHRASE)
+        sentenceModeButton = modeButton(R.string.mode_sentence, R.string.mode_sentence_description, ReadingMode.SENTENCE)
         modeRow.addView(TextView(this).apply {
             text = "Aa"
             textSize = 17f
@@ -837,7 +859,7 @@ class ReaderService : AccessibilityService() {
             setOnClickListener { action() }
             row.addView(this, LinearLayout.LayoutParams(0, dp(56), 1f))
         }
-        button("⏮\uFE0E", R.string.sentence_back, ::back)
+        backButton = button("⏮\uFE0E", R.string.sentence_back, ::back)
         playButton = button("❚❚", R.string.play_pause) { if (playing) pause() else play() }
         button("−", R.string.slower) { changeSpeed(-1) }
         speedLabel = TextView(this).apply {
@@ -873,8 +895,16 @@ class ReaderService : AccessibilityService() {
             button.background = background(if (active) WordView.ACCENT else Color.rgb(38, 43, 56), 12)
             button.setTextColor(if (active) Color.rgb(24, 27, 36) else Color.LTGRAY)
         }
-        style(wordModeButton, !sentenceMode)
-        style(sentenceModeButton, sentenceMode)
+        style(wordModeButton, readingMode == ReadingMode.WORD)
+        style(phraseModeButton, readingMode == ReadingMode.PHRASE)
+        style(sentenceModeButton, readingMode == ReadingMode.SENTENCE)
+        backButton.contentDescription = getString(
+            when (readingMode) {
+                ReadingMode.WORD -> R.string.sentence_back
+                ReadingMode.PHRASE -> R.string.phrase_back
+                ReadingMode.SENTENCE -> R.string.sentence_back
+            },
+        )
     }
 
     // --- Schrift und Größe ---
@@ -982,6 +1012,50 @@ class ReaderService : AccessibilityService() {
         paintSizes()
         editor.addView(sizeRow, LinearLayout.LayoutParams(-1, -2))
 
+        // Übergang zwischen Blöcken in den Modi Frase und Oración; 0 ms bedeutet sofort.
+        editor.addView(TextView(this).apply {
+            setText(R.string.transition_title)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(2)
+        })
+        val transitionLabel = TextView(this).apply {
+            textSize = 15f
+            gravity = Gravity.END
+            setTextColor(Color.WHITE)
+            text = transitionText(transitionMs)
+        }
+        val transitionBar = SeekBar(this).apply {
+            max = MAX_TRANSITION_MS / TRANSITION_STEP_MS
+            progress = clampTransitionMs(transitionMs) / TRANSITION_STEP_MS
+            contentDescription = getString(R.string.transition_title)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    transitionMs = clampTransitionMs(value * TRANSITION_STEP_MS)
+                    transitionLabel.text = transitionText(transitionMs)
+                    prefs.edit().putInt("transitionMs", transitionMs).apply()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        val transitionRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(transitionBar, LinearLayout.LayoutParams(0, dp(40), 1f))
+            addView(transitionLabel, LinearLayout.LayoutParams(dp(96), -2))
+        }
+        editor.addView(transitionRow, LinearLayout.LayoutParams(-1, -2))
+        editor.addView(TextView(this).apply {
+            setText(R.string.transition_hint)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }, LinearLayout.LayoutParams(-1, -2))
+
         editor.addView(TextView(this).apply {
             setText(R.string.font_back)
             textSize = 16f
@@ -992,6 +1066,9 @@ class ReaderService : AccessibilityService() {
         }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         return editor
     }
+
+    private fun transitionText(ms: Int): String =
+        if (ms <= 0) getString(R.string.transition_instant) else getString(R.string.transition_ms, ms)
 
     private fun closeFontEditor() {
         if (!editingFont) return

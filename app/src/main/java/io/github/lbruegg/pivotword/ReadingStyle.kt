@@ -37,6 +37,22 @@ fun fontScale(step: Int): Float = when (clampFontSizeStep(step)) {
     else -> 1f
 }
 
+const val DEFAULT_TRANSITION_MS = 140
+const val MAX_TRANSITION_MS = 300
+const val TRANSITION_STEP_MS = 20
+
+fun clampTransitionMs(value: Int): Int = value.coerceIn(0, MAX_TRANSITION_MS)
+
+/**
+ * Dauer des Überblendens in Millisekunden. Sie läuft innerhalb der Anzeigezeit und wird bei sehr
+ * kurzen Blöcken (hohe Geschwindigkeit) auf ein Viertel davon gekürzt, ohne Zeit abzuziehen.
+ */
+fun transitionDurationMs(settingMs: Int, displayMs: Long): Long {
+    val setting = clampTransitionMs(settingMs)
+    if (setting <= 0 || displayMs <= 0) return 0
+    return minOf(setting.toLong(), displayMs / 4)
+}
+
 /** Lädt eine eingebaute Schrift; null bedeutet die Schrift des Systems. */
 fun readerTypeface(context: Context, key: String): Typeface? {
     val path = FONT_ASSETS[normalizeFontKey(key)] ?: return null

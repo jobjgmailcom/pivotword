@@ -17,18 +17,26 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
 
 - **Any speed from 1 to 1000 words per minute.** Tap the speed number in the controls to type an exact value on a built-in
   keypad (for example 5, 13 or 24 words per minute). The −/+ buttons step by 1 below 30 wpm, by 5 below 100 wpm and by 25
-  above that. Changing the speed while reading recalculates the time left for the word or sentence on screen.
-- **Word mode and sentence mode.** A Word / Sentence switch above the controls changes the reading unit, also in the middle
-  of reading. In sentence mode the whole sentence is shown at once and stays on screen for the time its words would take
-  one at a time, with the same pauses for commas, full stops and paragraphs.
+  above that. Changing the speed while reading recalculates the time left for the word or block on screen.
+- **Word, phrase and sentence modes.** A Word / Phrase / Sentence switch above the controls changes the reading unit,
+  also in the middle of reading. Phrase mode splits text at natural pauses (commas, semicolons, colons, dashes and
+  sentence endings) and falls back to groups of up to seven words when there is no pause. Phrase and sentence blocks
+  stay on screen for the time their words would take one at a time, with the same pauses for commas, full stops and
+  paragraphs. In word mode the red pivot letter stays fixed; blocks are wrapped and centred in a fixed text area.
+- **Adjustable soft transition.** Phrase and sentence modes cross-fade from the previous block to the next. The duration
+  can be set in the **Aa** editor from instant (0 ms) to 300 ms in 20 ms steps; the default is a soft 140 ms fade. It
+  runs inside the reading time without shortening it and is capped at a quarter of each block's display time, so fast
+  speeds and short phrases still show the text fully. Word mode stays instant.
 - **Full-screen reader.** Reading starts in a full-screen window that covers the app below, including the status and
   navigation bars. Tapping the text pauses or resumes; ✕ closes it and brings back the floating bubble.
 - **Built-in reading fonts and text sizes.** The **Aa** button in the reader opens a list of five fonts included in the
   app, each shown with a sample in its own typeface: Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic and Andika
-  (plus the system font). The text size can be set to Normal, Large or Extra large. Both are remembered between sessions.
-- **Picks up where you left off.** Leaving a page saves the last sentence on screen as a hash (never as readable text).
-  Tapping the bubble again on the same page starts at that sentence, also after reopening the app, instead of at the top
-  of the page. If the app reopened further up in a long page, the reader scrolls down a few screens to find the spot;
+  (plus the system font), the text sizes Normal, Large and Extra large, and the block transition duration. All are
+  remembered between sessions.
+- **Picks up where you left off.** Leaving a page saves the last sentence or phrase on screen as a hash (never as
+  readable text). Tapping the bubble again on the same page starts at that sentence, also after reopening the app,
+  instead of at the top of the page. If the app reopened further up in a long page, the reader scrolls down a few
+  screens to find the spot;
   if it is not there (another page or article), reading starts at the top as before.
 - **Spanish translation** in addition to English and German.
 - **GitHub Actions build.** Every push runs the unit tests, builds the debug APK and uploads it as the
@@ -58,8 +66,9 @@ This method is called RSVP, short for rapid serial visual presentation.
 - **Keeps going by itself.** It scrolls down and reads on until the end of the page or chapter.
 - **Natural rhythm.** Commas, full stops and paragraphs get a longer pause.
 - **Your speed.** Choose from 1 to 1000 words per minute while you read, or type an exact value.
-- **Easy to catch up.** Jump back a sentence, or tap the word to pause.
-- **Word or sentence.** Read one word at a time or a whole sentence at a time.
+- **Easy to catch up.** Jump back a word, phrase or sentence, or tap the text to pause.
+- **Word, phrase or sentence.** Read one word at a time, a phrase at a time or a whole sentence at a time, with an
+  optional soft transition between blocks.
 - **Fonts for long reading.** Choose Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic or Andika, and a text size
   that suits you.
 - **English, German and Spanish.** The app follows the language of your device.
@@ -90,9 +99,10 @@ That is a powerful permission, so here is what this one does with it:
   It keeps the text in memory until you close the reading window.
 - The reading window doesn't show up in screenshots or recordings, and it closes when the screen turns off.
 - It has no internet permission and doesn't pass your text on to other apps.
-- Only your app selection, the speed, the bubble position, the reading font and size, and a fingerprint of the last
-  sentence per app are stored, never the text you read. The fingerprint is a numeric hash of that sentence's words
-  together with how many words it covers; it is used only to find the same sentence again and cannot be turned back
+- Only your app selection, the speed, the bubble position, the reading mode, the reading font, size and transition, and
+  a fingerprint of the last sentence or phrase per app are stored, never the text you read. The fingerprint is a
+  numeric hash of that block's words
+  together with how many words it covers; it is used only to find the same block again and cannot be turned back
   into readable text.
 
 You don't have to take my word for it:
@@ -115,7 +125,7 @@ You don't have to take my word for it:
   scrolling, such as a progress display, some paragraphs may be repeated.
 - It scrolls down, but doesn't turn pages sideways. In a paged reader, turn the page yourself and press play.
   If you return to a different page than the one you left, reading starts at the top of that page.
-- In a long scrollable page that reopened at the top, finding the last sentence takes a moment per screen and stops
+- In a long scrollable page that reopened at the top, finding the last block takes a moment per screen and stops
   after about twelve screens; if the spot isn't found, reading starts at the top.
 - Languages written without spaces or from right to left are not supported.
 

@@ -314,4 +314,80 @@ class RsvpTest {
         assertEquals(1f, fontScale(0))
         assertTrue(fontScale(1) > 1f && fontScale(2) > fontScale(1))
     }
+
+    @Test fun splitsPhrasesAtPauses() {
+        val words = toWords(page("Cuando llegó a casa, se quitó los zapatos; luego encendió la luz: todo estaba listo — y sonrió."))
+        // Komma, Semikolon, Doppelpunkt, Gedankenstrich und Satzende trennen Satzteile.
+        val cuts = mutableListOf<Int>()
+        var i = 0
+        while (i < words.size) {
+            i = phraseEnd(words, i)
+            cuts += i
+        }
+        val texts = cuts.zipWithPrevious().map { (a, b) -> sentenceText(words, a, b) }
+        assertEquals(
+            listOf(
+                "Cuando llegó a casa,",
+                "se quitó los zapatos;",
+                "luego encendió la luz:",
+                "todo estaba listo —",
+                "y sonrió.",
+            ),
+            texts,
+        )
+    }
+
+    @Test fun splitsLongPhraseWithoutPauses() {
+        val words = toWords(page("one two three four five six seven eight nine ten"))
+        assertEquals(7, phraseEnd(words, 0))
+        assertEquals(10, phraseEnd(words, 7))
+        assertEquals(MAX_PHRASE_WORDS, MAX_PHRASE_WORDS)
+        assertEquals("one two three four five six seven", sentenceText(words, 0, 7))
+        assertEquals("eight nine ten", sentenceText(words, 7, 10))
+    }
+
+    @Test fun phraseNeverCrossesSentenceBoundary() {
+        val words = toWords(page("One two, three. Four five, six."))
+        assertEquals(0, phraseStart(words, 0))
+        assertEquals(2, phraseStart(words, 2))
+        assertEquals(3, phraseStart(words, 3))
+        assertEquals(3, phraseStart(words, 4))
+        assertEquals(5, phraseStart(words, 5))
+        assertEquals(0, previousPhrase(words, 0))
+        assertEquals(0, previousPhrase(words, 2))
+        assertEquals(2, previousPhrase(words, 3))
+        assertEquals(3, previousPhrase(words, 5))
+        assertEquals(5, previousPhrase(words, 6))
+    }
+
+    @Test fun phraseKeepsClosersAndTreatsDashTokens() {
+        val words = toWords(page("«Hola,» dijo — adiós"))
+        assertEquals(1, phraseEnd(words, 0)) // «Hola,» endet mit Komma vor der Klammer
+        assertEquals(3, phraseEnd(words, 1)) // dijo —
+        assertEquals(4, phraseEnd(words, 3))
+        assertTrue(endsPhrase(Word("—")))
+        assertTrue(endsPhrase(Word("wait—")))
+    }
+
+    @Test fun parsesReadingModesSafely() {
+        assertEquals(ReadingMode.WORD, parseReadingMode(null))
+        assertEquals(ReadingMode.WORD, parseReadingMode(""))
+        assertEquals(ReadingMode.WORD, parseReadingMode("word"))
+        assertEquals(ReadingMode.PHRASE, parseReadingMode("phrase"))
+        assertEquals(ReadingMode.SENTENCE, parseReadingMode("sentence"))
+        assertEquals(ReadingMode.WORD, parseReadingMode("unbekannt"))
+    }
+
+    @Test fun transitionShrinksInsideShortDisplayTime() {
+        assertEquals(0, transitionDurationMs(0, 1000))
+        assertEquals(140, transitionDurationMs(140, 1000))
+        assertEquals(50, transitionDurationMs(140, 200))
+        assertEquals(10, transitionDurationMs(140, 40))
+        assertEquals(0, transitionDurationMs(140, 0))
+        assertEquals(250, transitionDurationMs(999, 1000)) // Einstellung max. 300 ms, höchstens ein Viertel der Anzeigezeit
+        assertEquals(300, transitionDurationMs(300, 5000))
+    }
+
+    private fun List<Int>.zipWithPrevious(): List<Pair<Int, Int>> =
+        zipWithNext().let { listOf(0 to first()) + it }
 }

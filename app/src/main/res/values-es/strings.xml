@@ -14,9 +14,12 @@
     <string name="faster">Más rápido</string>
     <string name="close">Cerrar</string>
     <string name="mode_word">Palabra</string>
+    <string name="mode_phrase">Frase</string>
     <string name="mode_sentence">Oración</string>
     <string name="mode_word_description">Leer palabra por palabra</string>
+    <string name="mode_phrase_description">Leer por frases</string>
     <string name="mode_sentence_description">Leer oración por oración</string>
+    <string name="phrase_back">Retroceder una frase</string>
     <string name="speed_title">Palabras por minuto</string>
     <string name="speed_hint">Escribe una velocidad de 1 a 1000 palabras por minuto</string>
     <string name="speed_invalid">Escribe un número entre 1 y 1000</string>
@@ -24,8 +27,8 @@
     <string name="speed_cancel">Cancelar</string>
     <string name="speed_delete">Borrar</string>
     <string name="speed_description">Velocidad: %1$d palabras por minuto. Toca para escribir otra.</string>
-    <string name="font_description">Cambiar fuente y tamaño</string>
-    <string name="font_title">Fuente y tamaño</string>
+    <string name="font_description">Cambiar fuente, tamaño y transición</string>
+    <string name="font_title">Fuente, tamaño y transición</string>
     <string name="font_sample">Leer descansa la vista y afina la mente</string>
     <string name="font_system">Sistema</string>
     <string name="font_size">Tamaño del texto</string>
@@ -33,5 +36,8 @@
     <string name="size_large">Grande</string>
     <string name="size_xlarge">Muy grande</string>
     <string name="font_back">Volver a la lectura</string>
+    <string name="transition_title">Transición del texto</string>
+    <string name="transition_hint">Solo en los modos Frase y Oración</string>
+    <string name="transition_instant">Instantánea</string>
     <string name="finding_progress">Buscando donde lo dejaste…</string>
 </resources>

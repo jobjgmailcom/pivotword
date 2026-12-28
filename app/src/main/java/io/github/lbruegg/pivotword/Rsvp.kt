@@ -98,6 +98,57 @@ fun sentenceEnd(words: List<Word>, start: Int): Int {
 fun sentenceText(words: List<Word>, start: Int, end: Int): String =
     words.subList(start, end).joinToString(" ") { it.text }
 
+/** Leseeinheit: ein Wort, ein Satzteil (Frase) oder eine ganze Oración. */
+enum class ReadingMode(val key: String) { WORD("word"), PHRASE("phrase"), SENTENCE("sentence") }
+
+fun parseReadingMode(key: String?): ReadingMode =
+    ReadingMode.entries.firstOrNull { it.key == key } ?: ReadingMode.WORD
+
+/** Höchstens so viele Wörter in einem Satzteil, wenn keine Pause den Satz gliedert. */
+const val MAX_PHRASE_WORDS = 7
+
+private const val PHRASE_BREAKS = ",;:—–"
+
+/** Endet hier ein Satzteil? Pausen wie Komma, Semikolon, Doppelpunkt oder Gedankenstrich trennen ihn. */
+fun endsPhrase(word: Word): Boolean {
+    if (endsSentence(word)) return true
+    val text = word.text.trimEnd { it in CLOSERS }.trim()
+    if (text.isEmpty()) return false
+    return text.last() in PHRASE_BREAKS || text.all { it in "—–-" }
+}
+
+/** Ende (exklusiv) des Satzteils ab [start]: an einer Pause oder nach [MAX_PHRASE_WORDS] Wörtern. */
+fun phraseEnd(words: List<Word>, start: Int): Int {
+    val from = start.coerceAtLeast(0)
+    var i = from
+    while (i < words.size) {
+        if (endsPhrase(words[i])) return i + 1
+        if (i - from + 1 >= MAX_PHRASE_WORDS) return i + 1
+        i++
+    }
+    return words.size
+}
+
+/** Anfang des Satzteils, in dem [at] liegt. */
+fun phraseStart(words: List<Word>, at: Int): Int {
+    if (words.isEmpty()) return 0
+    val target = at.coerceIn(0, words.lastIndex)
+    var s = sentenceStart(words, target)
+    while (s <= target) {
+        val e = phraseEnd(words, s)
+        if (target < e) return s
+        if (e <= s) break
+        s = e
+    }
+    return s.coerceAtMost(words.lastIndex)
+}
+
+/** Anfang des Satzteils, der vor [index] liegt (oder der [index] enthält), analog zu [previousSentence]. */
+fun previousPhrase(words: List<Word>, index: Int): Int {
+    if (words.isEmpty()) return 0
+    return phraseStart(words, (index - 1).coerceAtLeast(0))
+}
+
 /** Anzeigedauer einer Oración: die Summe der Zeiten ihrer Wörter. */
 fun sentenceDelayMs(words: List<Word>, start: Int, end: Int, wpm: Int): Long =
     (start until end).sumOf { delayMs(words[it], wpm) }
