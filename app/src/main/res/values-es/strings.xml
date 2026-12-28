@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Muestra una burbuja flotante en las apps que elijas. Tócala para leer el texto de la pantalla palabra por palabra. El texto nunca se guarda ni se envía a ningún sitio.</string>
+    <string name="intro">1. Elige abajo las apps en las que quieres leer.\n2. Activa «Pivotword» en los ajustes de accesibilidad.\n3. Abre un texto y toca la burbuja flotante. Para empezar en un punto concreto, mantén pulsada la burbuja y luego toca el texto.</string>
+    <string name="choose_apps">Mostrar la burbuja en:</string>
+    <string name="open_settings">Abrir ajustes de accesibilidad</string>
+    <string name="no_text">No hay texto legible en la pantalla</string>
+    <string name="end">Fin</string>
+    <string name="start_reading">Empezar a leer rápido</string>
+    <string name="pick_start">Toca el texto donde quieras empezar</string>
+    <string name="sentence_back">Retroceder una oración</string>
+    <string name="play_pause">Pausar o reanudar</string>
+    <string name="slower">Más lento</string>
+    <string name="faster">Más rápido</string>
+    <string name="close">Cerrar</string>
+    <string name="mode_word">Palabra</string>
+    <string name="mode_sentence">Oración</string>
+    <string name="mode_word_description">Leer palabra por palabra</string>
+    <string name="mode_sentence_description">Leer oración por oración</string>
+    <string name="speed_title">Palabras por minuto</string>
+    <string name="speed_hint">Escribe una velocidad de 1 a 1000 palabras por minuto</string>
+    <string name="speed_invalid">Escribe un número entre 1 y 1000</string>
+    <string name="speed_ok">Listo</string>
+    <string name="speed_cancel">Cancelar</string>
+    <string name="speed_delete">Borrar</string>
+    <string name="speed_description">Velocidad: %1$d palabras por minuto. Toca para escribir otra.</string>
+</resources>

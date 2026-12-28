@@ -14,4 +14,15 @@
     <string name="slower">Slower</string>
     <string name="faster">Faster</string>
     <string name="close">Close</string>
+    <string name="mode_word">Word</string>
+    <string name="mode_sentence">Sentence</string>
+    <string name="mode_word_description">Read word by word</string>
+    <string name="mode_sentence_description">Read sentence by sentence</string>
+    <string name="speed_title">Words per minute</string>
+    <string name="speed_hint">Type a speed from 1 to 1000 words per minute</string>
+    <string name="speed_invalid">Enter a number from 1 to 1000</string>
+    <string name="speed_ok">Done</string>
+    <string name="speed_cancel">Cancel</string>
+    <string name="speed_delete">Delete</string>
+    <string name="speed_description">Speed: %1$d words per minute. Tap to type another speed.</string>
 </resources>

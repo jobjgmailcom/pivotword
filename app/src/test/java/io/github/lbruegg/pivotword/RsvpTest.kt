@@ -86,6 +86,49 @@ class RsvpTest {
         assertEquals(0, previousSentence(words, 0))
     }
 
+    @Test fun speedIsClampedAndStepsStayFineWhenSlow() {
+        assertEquals(1, clampWpm(0))
+        assertEquals(1000, clampWpm(5000))
+        assertEquals(13, clampWpm(13))
+        assertEquals(1, speedStep(1))
+        assertEquals(1, speedStep(29))
+        assertEquals(5, speedStep(30))
+        assertEquals(5, speedStep(99))
+        assertEquals(25, speedStep(100))
+        assertEquals(25, speedStep(1000))
+    }
+
+    @Test fun slowSpeedStretchesWordDelays() {
+        assertEquals(12_000, delayMs(Word("text"), 5))
+        assertEquals(18_000, delayMs(Word("text,"), 5))
+        assertEquals(24_000, delayMs(Word("text."), 5))
+        assertEquals(60_000, delayMs(Word("text"), 1))
+    }
+
+    @Test fun groupsWordsIntoSentences() {
+        val words = toWords(page("One two. Three four! Five"))
+        assertEquals(2, sentenceEnd(words, 0))
+        assertEquals(4, sentenceEnd(words, 2))
+        assertEquals(5, sentenceEnd(words, 4))
+        assertEquals(5, sentenceEnd(words, 5))
+        assertEquals("One two.", sentenceText(words, 0, 2))
+        assertEquals("Three four!", sentenceText(words, 2, 4))
+    }
+
+    @Test fun paragraphEndClosesSentenceWithoutPunctuation() {
+        val words = toWords(page("Title", "Body text"))
+        assertEquals(1, sentenceEnd(words, 0))
+        assertEquals("Title", sentenceText(words, 0, 1))
+    }
+
+    @Test fun sentenceDelayIsSumOfItsWordDelays() {
+        val words = toWords(page("One two. Three"))
+        // 250 ppm: "One" 240 ms, "two." 480 ms (Satzende), "Three" 240 ms
+        assertEquals(240, sentenceDelayMs(words, 0, 1, 250))
+        assertEquals(720, sentenceDelayMs(words, 0, 2, 250))
+        assertEquals(0, sentenceDelayMs(words, 3, 3, 250))
+    }
+
     private fun startAt(fragments: List<Fragment>, x: Int, y: Int): String {
         val hit = fragmentAt(fragments, x, y)
         return toWords(fragments).drop(sentenceAt(fragments, hit, estimatedOffset(fragments[hit], x, y)))

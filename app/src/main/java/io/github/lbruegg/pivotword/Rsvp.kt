@@ -64,6 +64,18 @@ fun pivotIndex(text: String): Int {
     }
 }
 
+const val MIN_WPM = 1
+const val MAX_WPM = 1000
+
+fun clampWpm(wpm: Int): Int = wpm.coerceIn(MIN_WPM, MAX_WPM)
+
+/** Schrittweite der −/+ Tasten: fein bei langsamen Geschwindigkeiten. */
+fun speedStep(wpm: Int): Int = when {
+    wpm < 30 -> 1
+    wpm < 100 -> 5
+    else -> 25
+}
+
 fun delayMs(word: Word, wpm: Int): Long {
     val pause = when {
         word.endsParagraph -> 2.4
@@ -72,8 +84,23 @@ fun delayMs(word: Word, wpm: Int): Long {
         else -> 1.0
     }
     val long = if (word.text.length > 9) 0.4 else 0.0
-    return (60_000.0 / wpm * (pause + long)).toLong()
+    return (60_000.0 / wpm.coerceAtLeast(MIN_WPM) * (pause + long)).toLong()
 }
+
+/** Ende (exklusiv) der Oración, die bei [start] beginnt. */
+fun sentenceEnd(words: List<Word>, start: Int): Int {
+    var i = start.coerceAtLeast(0)
+    while (i < words.size && !endsSentence(words[i])) i++
+    return if (i < words.size) i + 1 else words.size
+}
+
+/** Text der Oración von [start] bis [end]. */
+fun sentenceText(words: List<Word>, start: Int, end: Int): String =
+    words.subList(start, end).joinToString(" ") { it.text }
+
+/** Anzeigedauer einer Oración: die Summe der Zeiten ihrer Wörter. */
+fun sentenceDelayMs(words: List<Word>, start: Int, end: Int, wpm: Int): Long =
+    (start until end).sumOf { delayMs(words[it], wpm) }
 
 /** Anfang des aktuellen Satzes; steht man schon dort, der des vorherigen. */
 fun previousSentence(words: List<Word>, index: Int): Int {

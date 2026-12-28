@@ -11,6 +11,23 @@ No copying, no sharing, no importing. Tap the floating bubble and start reading.
   <img src="docs/images/demo.gif" width="560" alt="Tapping the bubble opens a window that shows the page word by word">
 </p>
 
+## Changes in this fork
+
+This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivotword). Compared to the original it adds:
+
+- **Any speed from 1 to 1000 words per minute.** Tap the speed number in the controls to type an exact value on a built-in
+  keypad (for example 5, 13 or 24 words per minute). The −/+ buttons step by 1 below 30 wpm, by 5 below 100 wpm and by 25
+  above that. Changing the speed while reading recalculates the time left for the word or sentence on screen.
+- **Word mode and sentence mode.** A Word / Sentence switch above the controls changes the reading unit, also in the middle
+  of reading. In sentence mode the whole sentence is shown at once and stays on screen for the time its words would take
+  one at a time, with the same pauses for commas, full stops and paragraphs.
+- **Full-screen reader.** Reading starts in a full-screen window that covers the app below, including the status and
+  navigation bars. Tapping the text pauses or resumes; ✕ closes it and brings back the floating bubble.
+- **Spanish translation** in addition to English and German.
+- **GitHub Actions build.** Every push runs the unit tests, builds the debug APK and uploads it as the
+  `pivotword-debug-apk` artifact on the workflow run page. The debug APK is labelled "Pivotword Fork" and installs next
+  to the original app (`io.github.lbruegg.pivotword.debug`).
+
 ## Why it helps
 
 When you read a page, your eyes keep jumping from word to word and line to line.
@@ -31,10 +48,11 @@ This method is called RSVP, short for rapid serial visual presentation.
   Handy for skipping to the comments or picking up a book in the middle of a page.
 - **Keeps going by itself.** It scrolls down and reads on until the end of the page or chapter.
 - **Natural rhythm.** Commas, full stops and paragraphs get a longer pause.
-- **Your speed.** Choose from 100 to 1000 words per minute while you read.
+- **Your speed.** Choose from 1 to 1000 words per minute while you read, or type an exact value.
 - **Easy to catch up.** Jump back a sentence, or tap the word to pause.
-- **English and German.** The app follows the language of your device.
-- **Out of the way.** Move the bubble and the reading window wherever you like.
+- **Word or sentence.** Read one word at a time or a whole sentence at a time.
+- **English, German and Spanish.** The app follows the language of your device.
+- **Out of the way.** Move the bubble wherever you like; the reading window opens full screen.
 - **Private.** Your text stays on your device. No internet permission, no ads, no tracking, no account.
   [Check it yourself](#privacy).
 

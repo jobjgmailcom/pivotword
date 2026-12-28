@@ -13,6 +13,7 @@ import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -48,12 +49,17 @@ class ReaderService : AccessibilityService() {
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
 
     private var bubble: View? = null
-    private var panel: View? = null
+    private var panel: LinearLayout? = null
     private var hint: View? = null
     private var panelParams: LayoutParams? = null
     private lateinit var wordView: WordView
     private lateinit var playButton: TextView
     private lateinit var speedLabel: TextView
+    private lateinit var wordModeButton: TextView
+    private lateinit var sentenceModeButton: TextView
+    private lateinit var readerView: LinearLayout
+    private lateinit var speedDisplay: TextView
+    private lateinit var speedMessage: TextView
 
     private var lastVisible = emptyList<Fragment>()
     private val words = mutableListOf<Word>()
@@ -65,9 +71,19 @@ class ReaderService : AccessibilityService() {
     private var misses = 0
     private var readingPackage: String? = null
     private var wpm = 250
+    private var sentenceMode = false
+    /** Angezeigter Bereich in Wörtern: im Wortmodus ein Wort, im Oraciónmodus die ganze Oración. */
+    private var shownStart = -1
+    private var shownEnd = -1
+    private var shownAt = 0L
+    private var shownFor = 0L
+    private var editingSpeed = false
+    private var resumeAfterEdit = false
+    private var speedEntry = ""
 
     override fun onServiceConnected() {
-        wpm = prefs.getInt("wpm", 250)
+        wpm = clampWpm(prefs.getInt("wpm", 250))
+        sentenceMode = prefs.getBoolean("sentenceMode", false)
         prefs.registerOnSharedPreferenceChangeListener(appsChanged)
         listenToReadableApps()
         registerReceiver(screenLock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) })
@@ -285,6 +301,7 @@ class ReaderService : AccessibilityService() {
     private fun pause() {
         playing = false
         handler.removeCallbacks(tick)
+        shownFor = 0L
         if (panel == null) return
         playButton.text = "▶\uFE0E"
         panel?.keepScreenOn = false
@@ -293,24 +310,81 @@ class ReaderService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             if (!playing) return
-            val word = words.getOrNull(index)
-            if (word != null) {
-                index++
-                wordView.word = word.text
-                handler.postDelayed(this, delayMs(word, wpm))
-            }
-            // Das Auslesen dauert länger als ein Wort und fällt deshalb möglichst in eine Satzpause.
-            val left = words.size - index
-            if (left <= PREFETCH_WORDS && (left <= PREFETCH_WORDS / 3 || word != null && endsSentence(word))) loadMore()
-            if (word != null) return
-            if (atEnd && index >= words.size) {
-                wordView.word = getString(R.string.end)
-                pause()
-            } else {
-                handler.postDelayed(this, 100)
-            }
+            if (sentenceMode) tickSentence() else tickWord()
         }
     }
+
+    /** Zeigt das nächste Wort. */
+    private fun tickWord() {
+        val word = words.getOrNull(index)
+        if (word != null) {
+            val at = index++
+            wordView.word = word.text
+            showFor(at, at + 1)
+            // Das Auslesen dauert länger als ein Wort und fällt deshalb möglichst in eine Satzpause.
+            val left = words.size - index
+            if (left <= PREFETCH_WORDS && (left <= PREFETCH_WORDS / 3 || endsSentence(word))) loadMore()
+            handler.postDelayed(tick, shownFor)
+            return
+        }
+        loadMore()
+        if (atEnd && index >= words.size) endOfText() else {
+            shownFor = 0L
+            handler.postDelayed(tick, 100)
+        }
+    }
+
+    /** Zeigt die nächste Oración, sobald sie vollständig nachgeladen ist. */
+    private fun tickSentence() {
+        if (index < words.size) {
+            if (!sentenceComplete(index)) {
+                loadMore()
+                if (!sentenceComplete(index)) {
+                    shownFor = 0L
+                    handler.postDelayed(tick, 100)
+                    return
+                }
+            }
+            val start = index
+            val end = sentenceEnd(words, start)
+            index = end
+            wordView.sentence = sentenceText(words, start, end)
+            showFor(start, end)
+            if (words.size - index <= PREFETCH_WORDS) loadMore()
+            handler.postDelayed(tick, shownFor)
+            return
+        }
+        loadMore()
+        if (atEnd) endOfText() else {
+            shownFor = 0L
+            handler.postDelayed(tick, 100)
+        }
+    }
+
+    /** Ob die Oración ab [start] schon vollständig geladen ist. */
+    private fun sentenceComplete(start: Int): Boolean {
+        if (start >= words.size) return false
+        val end = sentenceEnd(words, start)
+        return end < words.size || endsSentence(words[end - 1]) || atEnd
+    }
+
+    private fun endOfText() {
+        wordView.word = getString(R.string.end)
+        shownStart = -1
+        shownFor = 0L
+        pause()
+    }
+
+    /** Merkt sich, wie lange der angezeigte Bereich bei der aktuellen Geschwindigkeit stehen bleibt. */
+    private fun showFor(start: Int, end: Int) {
+        shownStart = start
+        shownEnd = end
+        shownFor = readingTime(start, end)
+        shownAt = SystemClock.uptimeMillis()
+    }
+
+    private fun readingTime(start: Int, end: Int): Long =
+        (start until end).sumOf { delayMs(words[it], wpm) }
 
     /** Erst lesen, was schon da ist (nachgeladen oder von Hand gescrollt), dann weiterscrollen. */
     private fun loadMore() {
@@ -333,15 +407,76 @@ class ReaderService : AccessibilityService() {
 
     private fun back() {
         if (words.isEmpty()) return
+        if (sentenceMode) {
+            // shownStart ist das erste Wort der angezeigten Oración; zurück geht es zur vorigen.
+            val from = if (shownStart in words.indices) shownStart else (index - 1).coerceAtLeast(0)
+            index = previousSentence(words, from)
+            if (playing) play() else showSentenceAt(index)
+            return
+        }
         // index zeigt auf das nächste Wort, angezeigt wird index - 1.
         index = previousSentence(words, (index - 1).coerceAtLeast(0))
-        if (playing) play() else wordView.word = words[index++].text
+        if (playing) play() else showWordAt(index)
     }
 
-    private fun changeSpeed(by: Int) {
-        wpm = (wpm + by).coerceIn(100, 1000)
-        prefs.edit().putInt("wpm", wpm).apply()
+    private fun showSentenceAt(start: Int) {
+        if (words.isEmpty()) return
+        val from = start.coerceIn(0, words.lastIndex)
+        val end = sentenceEnd(words, from)
+        wordView.sentence = sentenceText(words, from, end)
+        shownStart = from
+        shownEnd = end
+        shownFor = 0L
+        index = end
+    }
+
+    private fun showWordAt(at: Int) {
+        val word = words.getOrNull(at) ?: return
+        wordView.word = word.text
+        shownStart = at
+        shownEnd = at + 1
+        shownFor = 0L
+        index = at + 1
+    }
+
+    /** Wechselt zwischen Wort- und Oraciónmodus, auch mitten im Lesen. */
+    private fun setMode(sentence: Boolean) {
+        if (sentenceMode == sentence) return
+        sentenceMode = sentence
+        prefs.edit().putBoolean("sentenceMode", sentenceMode).apply()
+        styleModeButtons()
+        if (words.isEmpty()) return
+        handler.removeCallbacks(tick)
+        shownFor = 0L
+        if (sentenceMode) {
+            // Die Oración zeigen, in der das zuletzt gelesene Wort steht.
+            index = previousSentence(words, (index - 1).coerceAtLeast(0))
+            if (playing) play() else showSentenceAt(index)
+        } else if (playing) {
+            play()
+        } else {
+            showWordAt(index)
+        }
+    }
+
+    private fun changeSpeed(direction: Int) = setSpeed(wpm + direction * speedStep(wpm))
+
+    private fun setSpeed(value: Int) {
+        wpm = clampWpm(value)
         speedLabel.text = "$wpm"
+        speedLabel.contentDescription = getString(R.string.speed_description, wpm)
+        prefs.edit().putInt("wpm", wpm).apply()
+        reschedule()
+    }
+
+    /** Nach einer Geschwindigkeitsänderung die restliche Anzeigedauer neu berechnen. */
+    private fun reschedule() {
+        if (!playing || shownFor <= 0L || shownStart < 0) return
+        val total = readingTime(shownStart, shownEnd)
+        val elapsed = SystemClock.uptimeMillis() - shownAt
+        shownFor = total
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick, (total - elapsed).coerceAtLeast(0L))
     }
 
     /** Verlässt man die App, kommen keine Ereignisse mehr; deshalb wird kurz nachgesehen. */
@@ -467,25 +602,51 @@ class ReaderService : AccessibilityService() {
         hint = null
     }
 
+    /** Das Lesefenster bedeckt immer den ganzen Bildschirm. */
     private fun placePanel(params: LayoutParams) {
-        val screen = screenBounds()
-        params.width = minOf(screen.width() - dp(24), dp(640))
-        params.x = (screen.width() - params.width) / 2
-        params.y = screen.height() / 4
+        params.width = LayoutParams.MATCH_PARENT
+        params.height = LayoutParams.MATCH_PARENT
+        params.x = 0
+        params.y = 0
     }
 
+    @Suppress("DEPRECATION")
     private fun showPanel() {
-        val params = overlayParams(0, LayoutParams.WRAP_CONTENT).also(::placePanel)
-        // Der Text kann aus einem geschützten Fenster stammen, etwa einem Inkognito-Tab.
-        params.flags = params.flags or LayoutParams.FLAG_SECURE
-        wordView = WordView(this)
-        val view = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = background(Color.rgb(24, 27, 36), 20)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            addView(wordView, LinearLayout.LayoutParams(-1, dp(130)))
+        val params = overlayParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).also(::placePanel).apply {
+            // Der Text kann aus einem geschützten Fenster stammen, etwa einem Inkognito-Tab.
+            flags = flags or LayoutParams.FLAG_SECURE or LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            // Auch Status- und Navigationsleiste überdecken.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitInsetsTypes = 0
         }
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        wordView = WordView(this).apply {
+            setOnClickListener { if (playing) pause() else play() }
+        }
+        val reader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        reader.addView(wordView, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val modeRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        fun modeButton(label: Int, description: Int, sentence: Boolean) = TextView(this).apply {
+            setText(label)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            contentDescription = getString(description)
+            setOnClickListener { setMode(sentence) }
+            modeRow.addView(this, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+        wordModeButton = modeButton(R.string.mode_word, R.string.mode_word_description, false)
+        sentenceModeButton = modeButton(R.string.mode_sentence, R.string.mode_sentence_description, true)
+        reader.addView(modeRow, LinearLayout.LayoutParams(-1, -2))
+
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        }
         fun button(label: String, description: Int, action: () -> Unit) = TextView(this).apply {
             text = label
             textSize = 22f
@@ -493,26 +654,189 @@ class ReaderService : AccessibilityService() {
             setTextColor(Color.WHITE)
             contentDescription = getString(description)
             setOnClickListener { action() }
-            row.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f))
+            row.addView(this, LinearLayout.LayoutParams(0, dp(56), 1f))
         }
         button("⏮\uFE0E", R.string.sentence_back, ::back)
         playButton = button("❚❚", R.string.play_pause) { if (playing) pause() else play() }
-        button("−", R.string.slower) { changeSpeed(-25) }
+        button("−", R.string.slower) { changeSpeed(-1) }
         speedLabel = TextView(this).apply {
             text = "$wpm"
             textSize = 18f
             gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            row.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f))
+            setTextColor(Color.WHITE)
+            background = background(Color.rgb(38, 43, 56), 10)
+            contentDescription = getString(R.string.speed_description, wpm)
+            setOnClickListener { editSpeed() }
+            row.addView(this, LinearLayout.LayoutParams(0, dp(48), 1.3f))
         }
-        button("+", R.string.faster) { changeSpeed(25) }
+        button("+", R.string.faster) { changeSpeed(+1) }
         button("✕", R.string.close, ::closePanel)
-        view.addView(row, LinearLayout.LayoutParams(-1, -2))
-        dragOrTap(wordView, view, params, { if (playing) pause() else play() }) {}
-        windowManager.addView(view, params)
-        panel = view
+        reader.addView(row, LinearLayout.LayoutParams(-1, -2))
+        readerView = reader
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(24, 27, 36))
+            setPadding(dp(12), dp(16), dp(12), dp(12))
+            addView(reader, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        styleModeButtons()
+        windowManager.addView(container, params)
+        panel = container
         panelParams = params
         startWatch()
+    }
+
+    private fun styleModeButtons() {
+        fun style(button: TextView, active: Boolean) {
+            button.background = background(if (active) WordView.ACCENT else Color.rgb(38, 43, 56), 12)
+            button.setTextColor(if (active) Color.rgb(24, 27, 36) else Color.LTGRAY)
+        }
+        style(wordModeButton, !sentenceMode)
+        style(sentenceModeButton, sentenceMode)
+    }
+
+    // --- Geschwindigkeit von Hand eingeben ---
+
+    /**
+     * Eigener Ziffernblock statt der Systemtastatur: Die Tastatur liegt hinter einem
+     * Bedienungshilfen-Fenster und wäre im Vollbild nicht zu sehen.
+     */
+    private fun editSpeed() {
+        val container = panel ?: return
+        if (editingSpeed) return
+        resumeAfterEdit = playing
+        pause()
+        editingSpeed = true
+        speedEntry = ""
+        container.removeAllViews()
+        container.addView(buildSpeedEditor(), LinearLayout.LayoutParams(-1, -1))
+    }
+
+    private fun buildSpeedEditor(): LinearLayout {
+        val editor = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(8))
+            addView(TextView(this@ReaderService).apply {
+                setText(R.string.speed_title)
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(-1, -2))
+            speedDisplay = TextView(this@ReaderService).apply {
+                textSize = 64f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            addView(speedDisplay, LinearLayout.LayoutParams(-1, -2))
+            speedMessage = TextView(this@ReaderService).apply {
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setTextColor(Color.LTGRAY)
+            }
+            addView(speedMessage, LinearLayout.LayoutParams(-1, -2))
+        }
+        editor.addView(header, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        fun key(label: String, size: Float, action: () -> Unit) = TextView(this@ReaderService).apply {
+            text = label
+            textSize = size
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = background(Color.rgb(38, 43, 56), 14)
+            setOnClickListener { action() }
+        }
+        fun addRow(vararg keys: TextView) {
+            val row = LinearLayout(this@ReaderService)
+            for (key in keys) row.addView(key, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+                topMargin = dp(4)
+                bottomMargin = dp(4)
+            })
+            editor.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        addRow(
+            key("1", 26f) { pressSpeedDigit("1") },
+            key("2", 26f) { pressSpeedDigit("2") },
+            key("3", 26f) { pressSpeedDigit("3") },
+        )
+        addRow(
+            key("4", 26f) { pressSpeedDigit("4") },
+            key("5", 26f) { pressSpeedDigit("5") },
+            key("6", 26f) { pressSpeedDigit("6") },
+        )
+        addRow(
+            key("7", 26f) { pressSpeedDigit("7") },
+            key("8", 26f) { pressSpeedDigit("8") },
+            key("9", 26f) { pressSpeedDigit("9") },
+        )
+        val delete = key("⌫\uFE0E", 24f, ::eraseSpeedDigit).apply { contentDescription = getString(R.string.speed_delete) }
+        val ok = key(getString(R.string.speed_ok), 20f, ::confirmSpeed).apply { setTextColor(WordView.ACCENT) }
+        addRow(delete, key("0", 26f) { pressSpeedDigit("0") }, ok)
+        editor.addView(TextView(this).apply {
+            setText(R.string.speed_cancel)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            contentDescription = getString(R.string.speed_cancel)
+            setOnClickListener { closeSpeedEditor() }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        refreshSpeedDisplay()
+        return editor
+    }
+
+    private fun refreshSpeedDisplay() {
+        speedDisplay.text = speedEntry.ifEmpty { "$wpm" }
+        speedDisplay.alpha = if (speedEntry.isEmpty()) 0.4f else 1f
+        speedMessage.setText(R.string.speed_hint)
+        speedMessage.setTextColor(Color.LTGRAY)
+    }
+
+    private fun pressSpeedDigit(digit: String) {
+        if (speedEntry.length >= 4) return
+        if (speedEntry.isEmpty() && digit == "0") return
+        speedEntry += digit
+        refreshSpeedDisplay()
+    }
+
+    private fun eraseSpeedDigit() {
+        speedEntry = speedEntry.dropLast(1)
+        refreshSpeedDisplay()
+    }
+
+    private fun confirmSpeed() {
+        // Ohne Eingabe bleibt die bisherige Geschwindigkeit.
+        if (speedEntry.isEmpty()) {
+            closeSpeedEditor()
+            return
+        }
+        val value = speedEntry.toIntOrNull()
+        if (value == null || value !in MIN_WPM..MAX_WPM) {
+            speedMessage.setText(R.string.speed_invalid)
+            speedMessage.setTextColor(WordView.ACCENT)
+            return
+        }
+        closeSpeedEditor(value)
+    }
+
+    private fun closeSpeedEditor(value: Int? = null) {
+        if (!editingSpeed) return
+        editingSpeed = false
+        speedEntry = ""
+        val resume = resumeAfterEdit
+        resumeAfterEdit = false
+        if (value != null) setSpeed(value)
+        val container = panel ?: return
+        container.removeAllViews()
+        container.addView(readerView, LinearLayout.LayoutParams(-1, -1))
+        if (resume) play()
     }
 
     private fun closePanel() {
@@ -527,6 +851,9 @@ class ReaderService : AccessibilityService() {
         panel?.let(::remove)
         bubble = null
         panel = null
+        editingSpeed = false
+        resumeAfterEdit = false
+        speedEntry = ""
         hideHint()
         lastVisible = emptyList()
         words.clear()

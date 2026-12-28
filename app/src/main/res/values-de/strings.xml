@@ -13,4 +13,15 @@
     <string name="slower">Langsamer</string>
     <string name="faster">Schneller</string>
     <string name="close">Schließen</string>
+    <string name="mode_word">Wort</string>
+    <string name="mode_sentence">Satz</string>
+    <string name="mode_word_description">Wort für Wort lesen</string>
+    <string name="mode_sentence_description">Satz für Satz lesen</string>
+    <string name="speed_title">Wörter pro Minute</string>
+    <string name="speed_hint">Geschwindigkeit von 1 bis 1000 Wörtern pro Minute eingeben</string>
+    <string name="speed_invalid">Bitte eine Zahl von 1 bis 1000 eingeben</string>
+    <string name="speed_ok">Fertig</string>
+    <string name="speed_cancel">Abbrechen</string>
+    <string name="speed_delete">Löschen</string>
+    <string name="speed_description">Geschwindigkeit: %1$d Wörter pro Minute. Tippen, um eine andere Zahl einzugeben.</string>
 </resources>

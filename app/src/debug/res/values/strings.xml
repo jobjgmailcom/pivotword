@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Der Debug-Build (auch der aus GitHub Actions) wird neben der Original-App als eigene App angezeigt. -->
+    <string name="app_name" translatable="false">Pivotword Fork</string>
+</resources>
