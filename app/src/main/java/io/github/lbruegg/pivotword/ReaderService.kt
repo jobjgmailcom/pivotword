@@ -832,19 +832,18 @@ class ReaderService : AccessibilityService() {
         }
         val reader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val closeReaderButton = TextView(this).apply {
-            setText(R.string.close)
-            textSize = 15f
+            text = "✕"
+            textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
             background = background(Color.rgb(38, 43, 56), 12)
-            setPadding(dp(16), 0, dp(16), 0)
             contentDescription = getString(R.string.close)
             setOnClickListener { closePanel() }
         }
         val closeRow = LinearLayout(this).apply {
             gravity = Gravity.END
             setPadding(0, 0, 0, dp(4))
-            addView(closeReaderButton, LinearLayout.LayoutParams(-2, dp(40)))
+            addView(closeReaderButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         }
         panelOnlyViews += closeRow
         reader.addView(closeRow, LinearLayout.LayoutParams(-1, -2))
@@ -943,10 +942,10 @@ class ReaderService : AccessibilityService() {
         // Die unsichtbaren Schaltflächen behalten ihren Platz, damit Pause und ✕ nicht springen.
         rowOnlyViews.forEach { it.visibility = if (controlsVisible) View.VISIBLE else View.INVISIBLE }
         toggleControlsButton.background =
-            if (controlsVisible) null else background(Color.argb(150, 18, 21, 29), 14)
+            if (controlsVisible) null else background(Color.argb(140, 0, 0, 0), 14)
         playButton.background =
-            if (controlsVisible) null else background(Color.argb(150, 18, 21, 29), 14)
-        val iconColor = if (controlsVisible) Color.WHITE else Color.argb(190, 218, 222, 230)
+            if (controlsVisible) null else background(Color.argb(140, 0, 0, 0), 14)
+        val iconColor = if (controlsVisible) Color.WHITE else Color.argb(175, 205, 208, 214)
         toggleControlsButton.setTextColor(iconColor)
         playButton.setTextColor(iconColor)
         toggleControlsButton.contentDescription =
@@ -975,8 +974,8 @@ class ReaderService : AccessibilityService() {
 
     private fun styleModeButtons() {
         fun style(button: TextView, active: Boolean) {
-            button.background = background(if (active) WordView.ACCENT else Color.rgb(38, 43, 56), 12)
-            button.setTextColor(if (active) Color.rgb(24, 27, 36) else Color.LTGRAY)
+            button.background = background(if (active) Color.rgb(58, 63, 78) else Color.rgb(38, 43, 56), 12)
+            button.setTextColor(if (active) Color.WHITE else Color.LTGRAY)
         }
         style(wordModeButton, readingMode == ReadingMode.WORD)
         style(phraseModeButton, readingMode == ReadingMode.PHRASE)
@@ -1029,8 +1028,8 @@ class ReaderService : AccessibilityService() {
         fun paintSelection() {
             for ((key, view) in rows) {
                 val active = key == fontKey
-                view.background = background(if (active) Color.rgb(38, 43, 56) else Color.TRANSPARENT, 12)
-                view.setTextColor(if (active) WordView.ACCENT else Color.WHITE)
+                view.background = background(if (active) Color.rgb(58, 63, 78) else Color.TRANSPARENT, 12)
+                view.setTextColor(if (active) Color.WHITE else Color.LTGRAY)
             }
         }
         for (option in READER_FONTS) {
@@ -1071,8 +1070,8 @@ class ReaderService : AccessibilityService() {
         fun paintSizes() {
             sizeButtons.forEachIndexed { step, view ->
                 val active = step == fontSizeStep
-                view.background = background(if (active) WordView.ACCENT else Color.rgb(38, 43, 56), 12)
-                view.setTextColor(if (active) Color.rgb(24, 27, 36) else Color.LTGRAY)
+                view.background = background(if (active) Color.rgb(58, 63, 78) else Color.rgb(38, 43, 56), 12)
+                view.setTextColor(if (active) Color.WHITE else Color.LTGRAY)
             }
         }
         listOf(R.string.size_normal, R.string.size_large, R.string.size_xlarge).forEachIndexed { step, label ->
@@ -1298,7 +1297,7 @@ class ReaderService : AccessibilityService() {
             key("9", 26f) { pressSpeedDigit("9") },
         )
         val delete = key("⌫\uFE0E", 24f, ::eraseSpeedDigit).apply { contentDescription = getString(R.string.speed_delete) }
-        val ok = key(getString(R.string.speed_ok), 20f, ::confirmSpeed).apply { setTextColor(WordView.ACCENT) }
+        val ok = key(getString(R.string.speed_ok), 20f, ::confirmSpeed).apply { setTextColor(Color.WHITE) }
         addRow(delete, key("0", 26f) { pressSpeedDigit("0") }, ok)
         editor.addView(TextView(this).apply {
             setText(R.string.speed_cancel)

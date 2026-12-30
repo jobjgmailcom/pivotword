@@ -183,5 +183,5 @@ class WordView(context: Context) : View(context) {
         return lines
     }
 
-    companion object { val ACCENT = Color.rgb(255, 107, 94) }
+    companion object { val ACCENT = Color.rgb(190, 195, 205) }
 }
