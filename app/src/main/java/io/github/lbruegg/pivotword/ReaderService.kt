@@ -46,6 +46,7 @@ private const val MAX_FIND_SCROLLS = 12
 private const val PROGRESS_INTERVAL_MS = 2000L
 private const val KEY_PROGRESS = "progress."
 private const val SYSTEM_UI = "com.android.systemui"
+private val DIM_ICON = Color.rgb(96, 100, 110)
 
 /** Beschriftungen von Bedienelementen und Dateinamen von Bildern sind kein Lesetext. */
 private val SKIPPED_CLASSES = setOf("android.widget.Button", "android.widget.Image")
@@ -835,8 +836,8 @@ class ReaderService : AccessibilityService() {
             text = "✕"
             textSize = 18f
             gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            background = background(Color.rgb(38, 43, 56), 12)
+            setTextColor(DIM_ICON)
+            background = background(Color.argb(160, 0, 0, 0), 14)
             contentDescription = getString(R.string.close)
             setOnClickListener { closePanel() }
         }
@@ -845,7 +846,6 @@ class ReaderService : AccessibilityService() {
             setPadding(0, 0, 0, dp(4))
             addView(closeReaderButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         }
-        panelOnlyViews += closeRow
         reader.addView(closeRow, LinearLayout.LayoutParams(-1, -2))
         reader.addView(wordView, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -941,13 +941,11 @@ class ReaderService : AccessibilityService() {
         panelOnlyViews.forEach { it.visibility = if (controlsVisible) View.VISIBLE else View.GONE }
         // Die unsichtbaren Schaltflächen behalten ihren Platz, damit Pause und ✕ nicht springen.
         rowOnlyViews.forEach { it.visibility = if (controlsVisible) View.VISIBLE else View.INVISIBLE }
-        toggleControlsButton.background =
-            if (controlsVisible) null else background(Color.argb(140, 0, 0, 0), 14)
-        playButton.background =
-            if (controlsVisible) null else background(Color.argb(140, 0, 0, 0), 14)
-        val iconColor = if (controlsVisible) Color.WHITE else Color.argb(175, 205, 208, 214)
-        toggleControlsButton.setTextColor(iconColor)
-        playButton.setTextColor(iconColor)
+        // Pause und das ✕ bleiben auch aufgeklappt dunkel und zurückhaltend.
+        toggleControlsButton.background = background(Color.argb(170, 0, 0, 0), 14)
+        playButton.background = background(Color.argb(170, 0, 0, 0), 14)
+        toggleControlsButton.setTextColor(DIM_ICON)
+        playButton.setTextColor(DIM_ICON)
         toggleControlsButton.contentDescription =
             getString(if (controlsVisible) R.string.hide_controls else R.string.show_controls)
     }
