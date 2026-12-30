@@ -24,6 +24,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
@@ -136,7 +138,10 @@ class ReaderService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         bubble?.let { remove(it); bubble = null; showBubble() }
-        panel?.let { windowManager.updateViewLayout(it, panelParams?.also(::placePanel)) }
+        panel?.let {
+            windowManager.updateViewLayout(it, panelParams?.also(::placePanel))
+            hideSystemBars(it)
+        }
     }
 
     /** Bedienungshilfe-Fenster liegen über dem Sperrbildschirm, der Text soll dort nicht stehen bleiben. */
@@ -804,9 +809,16 @@ class ReaderService : AccessibilityService() {
     private fun showPanel() {
         val params = overlayParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).also(::placePanel).apply {
             // Der Text kann aus einem geschützten Fenster stammen, etwa einem Inkognito-Tab.
-            flags = flags or LayoutParams.FLAG_SECURE or LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            // Auch Status- und Navigationsleiste überdecken.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitInsetsTypes = 0
+            flags = flags or LayoutParams.FLAG_SECURE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_FULLSCREEN
+            // Auch Status-, Navigationsleiste und Aussparungen überdecken.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                fitInsetsSides = 0
+                layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         wordView = WordView(this).apply {
             setReaderStyle(fontKey, fontSizeStep)
@@ -886,9 +898,30 @@ class ReaderService : AccessibilityService() {
         }
         styleModeButtons()
         windowManager.addView(container, params)
+        hideSystemBars(container)
         panel = container
         panelParams = params
         startWatch()
+    }
+
+    /** Blendet Status- und Navigationsleiste auch im Overlay-Fenster aus. */
+    @Suppress("DEPRECATION")
+    private fun hideSystemBars(view: View) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            view.post {
+                view.windowInsetsController?.let { controller ->
+                    controller.hide(WindowInsets.Type.systemBars())
+                    controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            }
+        } else {
+            view.systemUiVisibility = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        }
     }
 
     private fun styleModeButtons() {
