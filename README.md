@@ -31,8 +31,10 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
   speeds and short phrases still show the text fully. Word mode stays instant.
 - **Full-screen reader.** Reading starts in a full-screen window that covers the app below edge to edge, including the
   status and navigation bars, display cutouts and the top gesture area. The system bars are hidden (and restored when
-  the reader closes), so the top strip no longer shows the notification pull-down. Tapping the text pauses or resumes;
-  ✕ closes it and brings back the floating bubble.
+  the reader closes), so the top strip no longer shows the notification pull-down. Tapping the text pauses or resumes.
+- **Minimal controls while reading.** Only two dim, translucent buttons stay visible over the text: pause/play (one
+  button that switches between ❚❚ and ▶) and ✕. Tapping ✕ reveals the mode switch, **Aa**, jump back, speed controls
+  and a **Close** button to leave the reader; tapping ✕ again hides them. The rest of the screen stays dark and empty.
 - **Built-in reading fonts and text sizes.** The **Aa** button in the reader opens a list of five fonts included in the
   app, each shown with a sample in its own typeface: Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic and Andika
   (plus the system font), the text sizes Normal, Large and Extra large, the maximum words per phrase and the block

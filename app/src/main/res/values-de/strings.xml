@@ -10,6 +10,8 @@
     <string name="pick_start">Tippe im Text auf die Stelle, an der es losgehen soll</string>
     <string name="sentence_back">Satz zurück</string>
     <string name="play_pause">Pause oder weiter</string>
+    <string name="show_controls">Bedienelemente einblenden</string>
+    <string name="hide_controls">Bedienelemente ausblenden</string>
     <string name="slower">Langsamer</string>
     <string name="faster">Schneller</string>
     <string name="close">Schließen</string>

@@ -10,6 +10,8 @@
     <string name="pick_start">Toca el texto donde quieras empezar</string>
     <string name="sentence_back">Retroceder una oración</string>
     <string name="play_pause">Pausar o reanudar</string>
+    <string name="show_controls">Mostrar controles</string>
+    <string name="hide_controls">Ocultar controles</string>
     <string name="slower">Más lento</string>
     <string name="faster">Más rápido</string>
     <string name="close">Cerrar</string>

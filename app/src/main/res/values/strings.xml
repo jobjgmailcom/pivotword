@@ -11,6 +11,8 @@
     <string name="pick_start">Tap the text where you want to start</string>
     <string name="sentence_back">Back one sentence</string>
     <string name="play_pause">Pause or resume</string>
+    <string name="show_controls">Show controls</string>
+    <string name="hide_controls">Hide controls</string>
     <string name="slower">Slower</string>
     <string name="faster">Faster</string>
     <string name="close">Close</string>

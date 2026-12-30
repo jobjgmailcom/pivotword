@@ -66,7 +66,11 @@ class ReaderService : AccessibilityService() {
     private lateinit var phraseModeButton: TextView
     private lateinit var sentenceModeButton: TextView
     private lateinit var backButton: TextView
+    private lateinit var toggleControlsButton: TextView
     private lateinit var readerView: LinearLayout
+    private val panelOnlyViews = mutableListOf<View>()
+    private val rowOnlyViews = mutableListOf<View>()
+    private var controlsVisible = false
     private lateinit var speedDisplay: TextView
     private lateinit var speedMessage: TextView
 
@@ -820,17 +824,37 @@ class ReaderService : AccessibilityService() {
                 layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        panelOnlyViews.clear()
+        rowOnlyViews.clear()
         wordView = WordView(this).apply {
             setReaderStyle(fontKey, fontSizeStep)
             setOnClickListener { if (playing) pause() else play() }
         }
         val reader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val closeReaderButton = TextView(this).apply {
+            setText(R.string.close)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            background = background(Color.rgb(38, 43, 56), 12)
+            setPadding(dp(16), 0, dp(16), 0)
+            contentDescription = getString(R.string.close)
+            setOnClickListener { closePanel() }
+        }
+        val closeRow = LinearLayout(this).apply {
+            gravity = Gravity.END
+            setPadding(0, 0, 0, dp(4))
+            addView(closeReaderButton, LinearLayout.LayoutParams(-2, dp(40)))
+        }
+        panelOnlyViews += closeRow
+        reader.addView(closeRow, LinearLayout.LayoutParams(-1, -2))
         reader.addView(wordView, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val modeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
+        panelOnlyViews += modeRow
         fun modeButton(label: Int, description: Int, mode: ReadingMode) = TextView(this).apply {
             setText(label)
             textSize = 15f
@@ -874,7 +898,7 @@ class ReaderService : AccessibilityService() {
         }
         backButton = button("⏮\uFE0E", R.string.sentence_back, ::back)
         playButton = button("❚❚", R.string.play_pause) { if (playing) pause() else play() }
-        button("−", R.string.slower) { changeSpeed(-1) }
+        val slowerButton = button("−", R.string.slower) { changeSpeed(-1) }
         speedLabel = TextView(this).apply {
             text = "$wpm"
             textSize = 18f
@@ -885,8 +909,9 @@ class ReaderService : AccessibilityService() {
             setOnClickListener { editSpeed() }
             row.addView(this, LinearLayout.LayoutParams(0, dp(48), 1.3f))
         }
-        button("+", R.string.faster) { changeSpeed(+1) }
-        button("✕", R.string.close, ::closePanel)
+        val fasterButton = button("+", R.string.faster) { changeSpeed(+1) }
+        toggleControlsButton = button("✕", R.string.show_controls) { toggleControls() }
+        rowOnlyViews += listOf(backButton, slowerButton, speedLabel, fasterButton)
         reader.addView(row, LinearLayout.LayoutParams(-1, -2))
         readerView = reader
 
@@ -897,11 +922,35 @@ class ReaderService : AccessibilityService() {
             addView(reader, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         styleModeButtons()
+        controlsVisible = false
+        applyControlsVisibility()
         windowManager.addView(container, params)
         hideSystemBars(container)
         panel = container
         panelParams = params
         startWatch()
+    }
+
+    /** Zeigt beim Lesen nur Pause und das Schaltfeld; der Rest erscheint auf Tippen auf das ✕. */
+    private fun toggleControls() {
+        controlsVisible = !controlsVisible
+        applyControlsVisibility()
+    }
+
+    private fun applyControlsVisibility() {
+        if (!::toggleControlsButton.isInitialized) return
+        panelOnlyViews.forEach { it.visibility = if (controlsVisible) View.VISIBLE else View.GONE }
+        // Die unsichtbaren Schaltflächen behalten ihren Platz, damit Pause und ✕ nicht springen.
+        rowOnlyViews.forEach { it.visibility = if (controlsVisible) View.VISIBLE else View.INVISIBLE }
+        toggleControlsButton.background =
+            if (controlsVisible) null else background(Color.argb(150, 18, 21, 29), 14)
+        playButton.background =
+            if (controlsVisible) null else background(Color.argb(150, 18, 21, 29), 14)
+        val iconColor = if (controlsVisible) Color.WHITE else Color.argb(190, 218, 222, 230)
+        toggleControlsButton.setTextColor(iconColor)
+        playButton.setTextColor(iconColor)
+        toggleControlsButton.contentDescription =
+            getString(if (controlsVisible) R.string.hide_controls else R.string.show_controls)
     }
 
     /** Blendet Status- und Navigationsleiste auch im Overlay-Fenster aus. */
