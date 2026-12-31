@@ -49,6 +49,8 @@ private const val SYSTEM_UI = "com.android.systemui"
 private val READING_BG = Color.rgb(24, 27, 36)
 private val CONTROL_BG = Color.rgb(28, 34, 48)
 private val CONTROL_ICON = Color.rgb(52, 65, 92)
+private val MODE_ACTIVE_BG = Color.rgb(36, 46, 66)
+private val MODE_ACTIVE_ICON = Color.rgb(78, 97, 134)
 
 /** Beschriftungen von Bedienelementen und Dateinamen von Bildern sind kein Lesetext. */
 private val SKIPPED_CLASSES = setOf("android.widget.Button", "android.widget.Image")
@@ -974,8 +976,8 @@ class ReaderService : AccessibilityService() {
 
     private fun styleModeButtons() {
         fun style(button: TextView, active: Boolean) {
-            button.background = background(if (active) Color.rgb(58, 63, 78) else Color.rgb(38, 43, 56), 12)
-            button.setTextColor(if (active) Color.WHITE else Color.LTGRAY)
+            button.background = background(if (active) MODE_ACTIVE_BG else CONTROL_BG, 12)
+            button.setTextColor(if (active) MODE_ACTIVE_ICON else CONTROL_ICON)
         }
         style(wordModeButton, readingMode == ReadingMode.WORD)
         style(phraseModeButton, readingMode == ReadingMode.PHRASE)

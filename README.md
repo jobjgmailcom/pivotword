@@ -35,8 +35,10 @@ This repository is a fork of [lbruegg/pivotword](https://github.com/lbruegg/pivo
 - **Minimal controls while reading.** Three dim dark-blue buttons blend into the background and stay visible over the
   text: pause/play (one button that switches between ❚❚ and ▶), a ✕ in the bottom-right corner to show or hide the
   controls, and a ✕ in the top-right corner to close the reader. The hidden controls (mode switch, **Aa**, jump back,
-  speed) appear when tapping the bottom ✕; tapping it again hides them. Controls use dark blue tones close to the
-  background only, with no orange accent or white icons; the rest of the screen stays dark and empty.
+  speed) appear when tapping the bottom ✕; tapping it again hides them. The three mode buttons (word, phrase,
+  sentence) also use dim dark-blue backgrounds and labels instead of white, blending with the reading background.
+  Controls use dark blue tones close to the background only, with no orange accent or white icons; the rest of the
+  screen stays dark and empty.
 - **Built-in reading fonts and text sizes.** The **Aa** button in the reader opens a list of five fonts included in the
   app, each shown with a sample in its own typeface: Atkinson Hyperlegible, Lexend, Literata, OpenDyslexic and Andika
   (plus the system font), the text sizes Normal, Large and Extra large, the maximum words per phrase and the block
